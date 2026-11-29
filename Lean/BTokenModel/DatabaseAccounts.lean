@@ -101,21 +101,21 @@ def changeBalance (iDAccount : ByteArray) (height : Nat) (valueChange : Int) (co
       pure { iD := iDAccount, heightAccountCreated := height, nonce := 0, balance := 0 }
   pure (writeAccount { account with balance := account.balance + valueChange } height state)
 
+def creditOutput (height : Nat) (isSegmentApplied : Nat → Bool) (countAccountsMax : Option Nat)
+    (state : List Account × List ByteArray) : TXOutput → Except String (List Account × List ByteArray)
+  | .p2pkh value iDAccount =>
+    if decide (value > 0) && isSegmentApplied (getIndexSegment iDAccount) then
+      changeBalance iDAccount height value countAccountsMax state
+    else
+      pure state
+  | _ => pure state
+
 def insertTX (crypto : Crypto) (height : Nat) (isSegmentApplied : Nat → Bool) (countAccountsMax : Option Nat)
     (isCoinbase : Bool) (state : List Account × List ByteArray) (tX : TXBToken) :
     Except String (List Account × List ByteArray) := do
   if !tX.isLockTimeValid height then
     throw s!"Anchor TX with LockTime {tX.lockTime} is invalid at height {height}."
-  let state ← tX.tXOutputs.foldlM
-    (fun (state : List Account × List ByteArray) (tXOutput : TXOutput) =>
-      match tXOutput with
-      | .p2pkh value iDAccount =>
-        if decide (value > 0) && isSegmentApplied (getIndexSegment iDAccount) then
-          changeBalance iDAccount height value countAccountsMax state
-        else
-          pure state
-      | _ => pure state)
-    state
+  let state ← tX.tXOutputs.foldlM (creditOutput height isSegmentApplied countAccountsMax) state
   let iDAccountSource := crypto.hash160 tX.keyPublic
   if isCoinbase || !isSegmentApplied (getIndexSegment iDAccountSource) then
     return state
