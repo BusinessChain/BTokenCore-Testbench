@@ -70,6 +70,7 @@ internal partial class Testbench
       new TestParsers(this),
       new TestBlockchainBitcoin(this),
       new TestConsensusRules(this),
+      new TestLeanComparison(this),
       new TestTXPool(this),
       new TestAccountSynchronizer(this),
       new TestAnchoring(this),

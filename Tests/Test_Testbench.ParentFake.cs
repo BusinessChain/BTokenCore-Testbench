@@ -64,8 +64,16 @@ internal partial class Testbench
 
       internal Header MineBlock(List<TXBitcoin> tXs, params TXOutputTokenAnchor[] anchors)
       {
-        Block block = AppendBlockMined(tXs, anchors);
+        return InsertBlockMined(AppendBlockMined(tXs, anchors, anchors, Random.Shared));
+      }
 
+      internal Header MineBlockDrawn(List<TXOutputTokenAnchor> anchors, Random random)
+      {
+        return InsertBlockMined(AppendBlockMined([], [.. anchors], [], random));
+      }
+
+      Header InsertBlockMined(Block block)
+      {
         ChainRoot.BlocksQueued.Add(block.Header.Height, block);
 
         UpdateTipBlockchain(ChainRoot);
@@ -75,9 +83,12 @@ internal partial class Testbench
 
       internal void CatchUpAnchors(List<Block> blocksLedger)
       {
-        List<Block> blocks = blocksLedger.Select(b => AppendBlockMined([], CreateAnchor(b.Header.Hash, b.Header.HashPrevious))).ToList();
+        List<Block> blocks = blocksLedger
+          .Select(b => CreateAnchor(b.Header.Hash, b.Header.HashPrevious))
+          .Select(a => AppendBlockMined([], [a], [a], Random.Shared))
+          .ToList();
 
-        AppendBlockMined([]);
+        AppendBlockMined([], [], [], Random.Shared);
 
         foreach (Block block in blocks)
           ChainRoot.BlocksQueued.Add(block.Header.Height, block);
@@ -85,7 +96,7 @@ internal partial class Testbench
         UpdateTipBlockchain(ChainRoot);
       }
 
-      Block AppendBlockMined(List<TXBitcoin> tXs, params TXOutputTokenAnchor[] anchors)
+      Block AppendBlockMined(List<TXBitcoin> tXs, TXOutputTokenAnchor[] anchors, TXOutputTokenAnchor[] anchorsWinner, Random random)
       {
         int height = ChainRoot.HeaderTip.Height + 1;
         Block block = new(0);
@@ -103,17 +114,20 @@ internal partial class Testbench
 
         do
         {
+          byte[] merkleRoot = new byte[32];
+          random.NextBytes(merkleRoot);
+
           header = new(
             headerHash: null,
             hashPrevious: ChainRoot.HeaderTip.Hash,
-            merkleRootHash: RandomNumberGenerator.GetBytes(32),
+            merkleRootHash: merkleRoot,
             hashAccounts: new byte[32],
             nonce: 0);
 
           header.ComputeHash();
           ParserToken.DrawAnchorsWinner(header, anchorsEligible, 0);
         }
-        while (anchors.Any(a => header.AnchorsWinner[a.IDToken] != a));
+        while (anchorsWinner.Any(a => header.AnchorsWinner[a.IDToken] != a));
 
         ChainRoot.AppendHeader(header);
         block.Header = header;
