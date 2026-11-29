@@ -188,6 +188,11 @@ def insertBlock (crypto : Crypto) (accounts : List Account) (block : Block) : Ex
   verifyHashAccounts crypto accounts block.header
   pure accounts
 
+def isSegmentAppliedInstall (sweeps : List (ByteArray × Block)) (height indexSegment : Nat) : Bool :=
+  match sweeps[indexSegment]? with
+  | some (_, blockSweep) => decide (height > blockSweep.header.height)
+  | none => false
+
 def install (crypto : Crypto) (sweeps : List (ByteArray × Block)) : Except String (List Account) := do
   let segments ← sweeps.mapM fun (sweepDownload : ByteArray × Block) => do
     let (segment, blockSweep) := sweepDownload
@@ -196,10 +201,7 @@ def install (crypto : Crypto) (sweeps : List (ByteArray × Block)) : Except Stri
     match parseSegment segment (blockSweep.header.height % COUNT_SEGMENTS) with
     | none => throw "Segment committed by block is invalid."
     | some accounts => pure accounts
-  let isSegmentApplied := fun (height indexSegment : Nat) =>
-    match sweeps[indexSegment]? with
-    | some (_, blockSweep) => decide (height > blockSweep.header.height)
-    | none => false
+  let isSegmentApplied := isSegmentAppliedInstall sweeps
   let blocksCarried :=
     ((sweeps.map Prod.snd).mergeSort fun (block1 block2 : Block) =>
       decide (block1.header.height ≤ block2.header.height)).drop 1
