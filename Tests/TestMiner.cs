@@ -204,7 +204,7 @@ internal partial class Testbench
         if (tXAnchor.TXOutputs.Count != 2
           || tXAnchor.TXOutputs[1] is not TXOutputP2PKH outputChange
           || outputChange.Value != VALUE_FUNDING - FEE_ANCHOR
-          || !outputChange.IDAccount.IsAllBytesEqual(blockchain.ParentFake.Wallet.Hash160KeyPublicReceiving))
+          || !outputChange.IDAccount.IsAllBytesEqual(blockchain.ParentFake.WalletBlockchain.Hash160KeyPublicReceiving))
         {
           message = $"{NAME_CASE}: the first anchor lacks a change output of {VALUE_FUNDING - FEE_ANCHOR} to the parent's wallet.";
           return false;
@@ -756,7 +756,7 @@ internal partial class Testbench
             || !TryFillSegmentKey(nameCase, blockchain, ledger, wallet, isAccountKeyCreated, countAccountsFilled, canReceiveExpected: true, ref message))
             return false;
 
-          byte[] hash160Key = blockchain.Wallet.Hash160KeyPublicReceiving;
+          byte[] hash160Key = blockchain.WalletBlockchain.Hash160KeyPublicReceiving;
           string contentWallet = File.ReadAllText(pathWallet);
           long valueExpected = GetBlockReward(ledger.GetHeightTip() + 1) + ledger.GetRentNext();
 
@@ -764,7 +764,7 @@ internal partial class Testbench
             || !blockchain.IsBlockMinedCorrect(nameCase, block, [], valueExpected, ref message))
             return false;
 
-          if (blockchain.Wallet.Hash160KeyPublicReceiving.IsAllBytesEqual(hash160Key) && File.ReadAllText(pathWallet) == contentWallet)
+          if (blockchain.WalletBlockchain.Hash160KeyPublicReceiving.IsAllBytesEqual(hash160Key) && File.ReadAllText(pathWallet) == contentWallet)
             return true;
 
           message = $"{nameCase}: the wallet changed its receiving key or its file although CanReceive accepts the key.";
@@ -790,7 +790,7 @@ internal partial class Testbench
         bool[] isCreatedExpected = [true, true, false];
 
         for (int i = 0; i < isCreatedExpected.Length; i++)
-          if (blockchain.ParentFake.TryCreateTXAnchor(BlockchainParentFake.CreateAnchor(RandomNumberGenerator.GetBytes(32), RandomNumberGenerator.GetBytes(32)), FEE_ANCHOR, out _) != isCreatedExpected[i])
+          if (blockchain.ParentFake.TryCreateTXAnchor(BlockchainParentFake.CreateAnchor(RandomNumberGenerator.GetBytes(32), RandomNumberGenerator.GetBytes(32)), FEE_ANCHOR, out _, out _) != isCreatedExpected[i])
           {
             message = $"{NAME_CASE}: anchor {i + 1} at one Bitcoin height with two funded outputs is {(isCreatedExpected[i] ? "not created" : "created")}.";
             return false;
@@ -826,7 +826,7 @@ internal partial class Testbench
             || !TryFillSegmentKey(nameCase, blockchain, ledger, wallet, isAccountKeyCreated: false, COUNT_ACCOUNTS_MAX, canReceiveExpected: false, ref message))
             return false;
 
-          int indexSegmentFull = GetIndexSegment(blockchain.Wallet.Hash160KeyPublicReceiving);
+          int indexSegmentFull = GetIndexSegment(blockchain.WalletBlockchain.Hash160KeyPublicReceiving);
           string contentWalletFormer = File.ReadAllText(pathWallet);
           long valueExpected = GetBlockReward(ledger.GetHeightTip() + 1) + ledger.GetRentNext();
 
@@ -834,7 +834,7 @@ internal partial class Testbench
             || !blockchain.IsBlockMinedCorrect(nameCase, block, [], valueExpected, ref message))
             return false;
 
-          byte[] hash160KeyNew = blockchain.Wallet.Hash160KeyPublicReceiving;
+          byte[] hash160KeyNew = blockchain.WalletBlockchain.Hash160KeyPublicReceiving;
 
           if (GetIndexSegment(hash160KeyNew) == indexSegmentFull)
           {
@@ -1023,9 +1023,9 @@ internal partial class Testbench
           return false;
         }
 
-        if (!outputCoinbase.IDAccount.IsAllBytesEqual(Wallet.Hash160KeyPublicReceiving))
+        if (!outputCoinbase.IDAccount.IsAllBytesEqual(WalletBlockchain.Hash160KeyPublicReceiving))
         {
-          message = $"{nameCase}: the coinbase pays to {outputCoinbase.IDAccount.ToHexString()}, expected the receiving key {Wallet.Hash160KeyPublicReceiving.ToHexString()}.";
+          message = $"{nameCase}: the coinbase pays to {outputCoinbase.IDAccount.ToHexString()}, expected the receiving key {WalletBlockchain.Hash160KeyPublicReceiving.ToHexString()}.";
           return false;
         }
 
@@ -1138,14 +1138,14 @@ internal partial class Testbench
         if (!TryStartNode(wallet, nameCase, VALUE_FUNDING, out blockchain, out ledger, ref message))
           return false;
 
-        blockchain.Wallet = new Wallet(pathWallet);
+        blockchain.WalletBlockchain = new Wallet(pathWallet);
 
         return true;
       }
 
       static bool TryFillSegmentKey(string nameCase, BlockchainMining blockchain, Ledger ledger, Wallet wallet, bool isAccountKeyCreated, int countAccountsFilled, bool canReceiveExpected, ref string message)
       {
-        byte[] hash160Key = blockchain.Wallet.Hash160KeyPublicReceiving;
+        byte[] hash160Key = blockchain.WalletBlockchain.Hash160KeyPublicReceiving;
 
         if (isAccountKeyCreated
           && !ledger.TryInsertBlock($"{nameCase}, coinbase creating the account of the receiving key", [ledger.CreateCoinbase(wallet, hash160Key, 0)], isValidExpected: true, null, ref message))

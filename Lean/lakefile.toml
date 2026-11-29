@@ -1,0 +1,6 @@
+name = "BTokenModel"
+defaultTargets = ["BTokenModel"]
+
+[[lean_lib]]
+name = "BTokenModel"
+globs = ["BTokenModel.+"]

@@ -28,7 +28,7 @@ internal partial class Testbench
         Parser = new ParserParentFake();
       }
 
-      internal override bool TryCreateTXAnchor(TXOutputTokenAnchor tokenAnchor, long feeAnchor, out int lockTime)
+      internal override bool TryCreateTXAnchor(TXOutputTokenAnchor tokenAnchor, long feeAnchor, out int lockTime, out long feeAdded)
       {
         if (IsAnchorFailingOnce)
         {
@@ -36,7 +36,7 @@ internal partial class Testbench
           throw new InvalidOperationException("Anchor creation fails on purpose.");
         }
 
-        return base.TryCreateTXAnchor(tokenAnchor, feeAnchor, out lockTime);
+        return base.TryCreateTXAnchor(tokenAnchor, feeAnchor, out lockTime, out feeAdded);
       }
 
       protected override Header CreateHeaderRoot()
@@ -54,8 +54,8 @@ internal partial class Testbench
           IndexOutput = 0
         });
 
-        tXFunding.TXOutputs.Add(new TXOutputP2PKH(value, Wallet.Hash160KeyPublicReceiving));
-        tXFunding.Serialize(Wallet, Wallet.Hash160KeyPublicReceiving);
+        tXFunding.TXOutputs.Add(new TXOutputP2PKH(value, WalletBlockchain.Hash160KeyPublicReceiving));
+        tXFunding.Serialize(WalletBlockchain, WalletBlockchain.Hash160KeyPublicReceiving);
 
         MineBlock([tXFunding]);
 

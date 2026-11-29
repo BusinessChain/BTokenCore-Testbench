@@ -24,7 +24,7 @@ internal partial class Testbench
     {
       message = "";
 
-      Wallet wallet = Testbench.Wallet;
+      Blockchain.Wallet wallet = Testbench.Wallet;
 
       return Test_HeaderBToken(ref message)
         && Test_HeaderBitcoin(ref message)
@@ -101,7 +101,7 @@ internal partial class Testbench
     }
 
     // Counter-tested 2026-11-13 14:03
-    bool Test_TXBToken(Wallet wallet, ref string message)
+    bool Test_TXBToken(Blockchain.Wallet wallet, ref string message)
     {
       Console.WriteLine("  3. TXBToken Round-Trip: Serialize and parse signed and coinbase TXBToken.");
 
@@ -119,7 +119,7 @@ internal partial class Testbench
         && IsTXBTokenParsedEqual(tXCoinbase, EmbedInBuffer(tXCoinbase.TXRaw), COUNT_BYTES_LEADING, isCoinbase: true, ref message);
     }
 
-    bool Test_Block(Wallet wallet, ref string message)
+    bool Test_Block(Blockchain.Wallet wallet, ref string message)
     {
       Console.WriteLine("  4. Block Round-Trip: Serialize and parse BToken block with anchor winner.");
 
@@ -148,7 +148,7 @@ internal partial class Testbench
         && IsAnchorWinnerLowestScore(nameParser, blockParsed.Header.Hash, blockParsed.Header, [tXOutputTokenAnchor], ref message);
     }
 
-    bool Test_AnchorsWinner(Wallet wallet, ref string message)
+    bool Test_AnchorsWinner(Blockchain.Wallet wallet, ref string message)
     {
       Console.WriteLine("  5. Anchor Winners: Draw winners of two IDTokens, ignoring anchors with ineligible LockTime.");
 
@@ -212,7 +212,7 @@ internal partial class Testbench
       return true;
     }
 
-    bool Test_ScoreRootHash(Wallet wallet, ref string message)
+    bool Test_ScoreRootHash(Blockchain.Wallet wallet, ref string message)
     {
       Console.WriteLine("  6. Root Hash Score: Score child anchors with the root chain's header hash.");
 

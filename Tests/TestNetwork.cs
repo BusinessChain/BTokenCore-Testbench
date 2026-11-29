@@ -261,7 +261,7 @@ internal partial class Testbench
     }
 
     // Counter-tested 2026-11-14 03:01
-    static bool TestAnnounceReopened(Wallet wallet, ref string message)
+    static bool TestAnnounceReopened(Blockchain.Wallet wallet, ref string message)
     {
       Console.WriteLine("  41. Announce Reopened: Announce an own TX again after its rollback.");
 
@@ -319,7 +319,7 @@ internal partial class Testbench
     }
 
     // Counter-tested 2026-11-14 03:01
-    static bool TestNetworkRecovery(Wallet wallet, ref string message)
+    static bool TestNetworkRecovery(Blockchain.Wallet wallet, ref string message)
     {
       Console.WriteLine("  39. Network Recovery: A second node adopts the replacement after a burnt slot.");
 
@@ -336,7 +336,7 @@ internal partial class Testbench
     }
 
     // Counter-tested 2026-11-14 03:01
-    static bool TestPoolConvergence(Wallet wallet, ref string message)
+    static bool TestPoolConvergence(Blockchain.Wallet wallet, ref string message)
     {
       Console.WriteLine("  40. Pool Convergence: A relayed spend leaves both pools after the recovery.");
 
@@ -355,7 +355,7 @@ internal partial class Testbench
       return true;
     }
 
-    static bool TryRecoverBurntSlot(string nameCase, Wallet wallet, out NetworkTestbench networkMiner, out NetworkTestbench networkFollower, out BlockchainBToken.TXBToken spend, ref string message)
+    static bool TryRecoverBurntSlot(string nameCase, Blockchain.Wallet wallet, out NetworkTestbench networkMiner, out NetworkTestbench networkFollower, out BlockchainBToken.TXBToken spend, ref string message)
     {
       networkMiner = null;
       networkFollower = null;
@@ -908,7 +908,7 @@ internal partial class Testbench
     }
 
     // Counter-tested 2026-11-14 03:01
-    static bool TestTXTimeout(Wallet wallet, ref string message)
+    static bool TestTXTimeout(Blockchain.Wallet wallet, ref string message)
     {
       Console.WriteLine("  24. TX Timeout: Disconnect a peer that does not answer a TX request.");
 
@@ -930,7 +930,7 @@ internal partial class Testbench
     }
 
     // Counter-tested 2026-11-14 03:01
-    static bool TestTXNotFound(Wallet wallet, ref string message)
+    static bool TestTXNotFound(Blockchain.Wallet wallet, ref string message)
     {
       Console.WriteLine("  25. TX Notfound: Clear TX requests answered by notfound, keep the peer.");
 
@@ -963,7 +963,7 @@ internal partial class Testbench
       }
     }
 
-    static bool TryStartNodeWithTXRequested(string nameCase, Wallet wallet, out NetworkTestbench network, out SocketFake socketPeer, out byte[] hashRequested, ref string message)
+    static bool TryStartNodeWithTXRequested(string nameCase, Blockchain.Wallet wallet, out NetworkTestbench network, out SocketFake socketPeer, out byte[] hashRequested, ref string message)
     {
       network = null;
       socketPeer = null;
@@ -985,7 +985,7 @@ internal partial class Testbench
     }
 
     // Counter-tested 2026-11-14 04:49
-    static bool TestTXRelay(Wallet wallet, ref string message)
+    static bool TestTXRelay(Blockchain.Wallet wallet, ref string message)
     {
       Console.WriteLine("  23. TX Relay: Relay a received TX to the other peers and serve it.");
 
@@ -1044,7 +1044,7 @@ internal partial class Testbench
     }
 
     // Counter-tested 2026-11-14 03:01
-    static bool TestFeeFilter(Wallet wallet, ref string message)
+    static bool TestFeeFilter(Blockchain.Wallet wallet, ref string message)
     {
       Console.WriteLine("  26. Fee Filter: Announce no TX below the peer's fee filter.");
 
@@ -1088,7 +1088,7 @@ internal partial class Testbench
     }
 
     // Counter-tested 2026-11-14 03:01
-    static bool TestTXThrottle(Wallet wallet, ref string message)
+    static bool TestTXThrottle(Blockchain.Wallet wallet, ref string message)
     {
       Console.WriteLine("  27. TX Throttle: Hold back a TX beyond the announcement throttle until drained.");
 
@@ -1134,7 +1134,7 @@ internal partial class Testbench
     }
 
     // Counter-tested 2026-11-14 03:01
-    static bool TestOwnTX(Wallet wallet, ref string message)
+    static bool TestOwnTX(Blockchain.Wallet wallet, ref string message)
     {
       Console.WriteLine("  28. Own TX: Announce an own unconfirmed TX once to each peer.");
 
@@ -1209,7 +1209,7 @@ internal partial class Testbench
     }
 
     // Counter-tested 2026-11-14 03:01
-    static bool TestTXRequest(Wallet wallet, ref string message)
+    static bool TestTXRequest(Blockchain.Wallet wallet, ref string message)
     {
       Console.WriteLine("  22. TX Request: Request only the TXs missing from the TX pool.");
 
@@ -1650,7 +1650,7 @@ internal partial class Testbench
     }
 
     // Counter-tested 2026-11-14 03:01
-    static bool TestBlockDownload(Wallet wallet, ref string message)
+    static bool TestBlockDownload(Blockchain.Wallet wallet, ref string message)
     {
       Console.WriteLine("  11. Block Download: Download missing blocks, the newest only after its announcement.");
 
@@ -1690,7 +1690,7 @@ internal partial class Testbench
     }
 
     // Counter-tested 2026-11-14 03:01
-    static bool TestBlockRefusal(Wallet wallet, ref string message)
+    static bool TestBlockRefusal(Blockchain.Wallet wallet, ref string message)
     {
       Console.WriteLine("  12. Block Refusal: Retry a refused block only after the refusal delay.");
 
@@ -1893,7 +1893,7 @@ internal partial class Testbench
     }
 
     // Counter-tested 2026-11-14 03:35
-    static bool TestRequestTimeout(Wallet wallet, ref string message)
+    static bool TestRequestTimeout(Blockchain.Wallet wallet, ref string message)
     {
       Console.WriteLine("  14. Request Timeout: Disconnect a peer that does not deliver a requested block.");
 
@@ -1934,7 +1934,7 @@ internal partial class Testbench
     }
 
     // Counter-tested 2026-11-14 04:01
-    static bool TestBlockServing(Wallet wallet, ref string message)
+    static bool TestBlockServing(Blockchain.Wallet wallet, ref string message)
     {
       Console.WriteLine("  15. Block Serving: Serve a stored block, answer an unknown one with notfound.");
 
@@ -1958,7 +1958,7 @@ internal partial class Testbench
     }
 
     // Counter-tested 2026-11-14 04:49
-    static bool TestSegmentServing(Wallet wallet, ref string message)
+    static bool TestSegmentServing(Blockchain.Wallet wallet, ref string message)
     {
       Console.WriteLine("  18. Segment Serving: Serve the segment of a block, answer an unknown one with notfound.");
 
@@ -1984,7 +1984,7 @@ internal partial class Testbench
     }
 
     // Counter-tested 2026-11-14 03:01
-    static bool TestSegmentServingDOS(Wallet wallet, ref string message)
+    static bool TestSegmentServingDOS(Blockchain.Wallet wallet, ref string message)
     {
       Console.WriteLine("  48. Segment Serving DOS: Disconnect a peer that re-requests a served segment too often.");
 
@@ -2054,7 +2054,7 @@ internal partial class Testbench
     }
 
     // Counter-tested 2026-11-14 03:35
-    static bool TestServingDOS(Wallet wallet, ref string message)
+    static bool TestServingDOS(Blockchain.Wallet wallet, ref string message)
     {
       Console.WriteLine("  16. Serving DOS: Disconnect a peer that re-requests an old block too often.");
 
@@ -2132,7 +2132,7 @@ internal partial class Testbench
     }
 
     // Counter-tested 2026-11-14 03:01
-    static bool TestRequestThrottle(Wallet wallet, ref string message)
+    static bool TestRequestThrottle(Blockchain.Wallet wallet, ref string message)
     {
       Console.WriteLine("  47. Request Throttle: Stop requesting blocks once notfound answers exhaust the budget.");
 
@@ -2174,7 +2174,7 @@ internal partial class Testbench
     }
 
     // Counter-tested 2026-11-14 03:01
-    static bool TestTXFlood(Wallet wallet, ref string message)
+    static bool TestTXFlood(Blockchain.Wallet wallet, ref string message)
     {
       Console.WriteLine("  49. TX Flood: Disconnect a peer sending TX bytes beyond the budget.");
 
@@ -2249,7 +2249,7 @@ internal partial class Testbench
     }
 
     // Counter-tested 2026-11-14 04:01
-    static bool TestBlockAnnouncement(Wallet wallet, ref string message)
+    static bool TestBlockAnnouncement(Blockchain.Wallet wallet, ref string message)
     {
       Console.WriteLine("  17. Block Announcement: Announce the newest inserted block to every peer.");
 

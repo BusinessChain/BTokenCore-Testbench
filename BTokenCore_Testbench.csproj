@@ -24,6 +24,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\BTokenCore\BTokenCore.csproj" />
+    <Using Include="BTokenSigner" />
   </ItemGroup>
 
 </Project>

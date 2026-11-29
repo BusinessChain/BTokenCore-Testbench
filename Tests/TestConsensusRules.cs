@@ -42,7 +42,7 @@ internal partial class Testbench
         && Test_HashAnchors(Testbench.Wallet, ref message);
     }
 
-    bool Test_HashAnchors(Wallet wallet, ref string message)
+    bool Test_HashAnchors(Blockchain.Wallet wallet, ref string message)
     {
       Console.WriteLine("  22. Anchor Commitment: Accept correct HashAnchors, reject missing anchor or swapped order.");
 
@@ -593,7 +593,7 @@ internal partial class Testbench
     const long VALUE_OUTPUT = 50000;
 
     // Counter-tested 2026-11-13 14:03
-    bool Test_TXRules(Wallet wallet, ref string message)
+    bool Test_TXRules(Blockchain.Wallet wallet, ref string message)
     {
       Console.WriteLine("  2. TX Rules: Reject invalid Fee, Value, script, signature, outputs; check IsLockTimeValid.");
 
@@ -655,7 +655,7 @@ internal partial class Testbench
     const int LENGTH_PUBKEY = 33;
     const int HEIGHT_BLOCK = 737858;
 
-    static byte[] CreateTXRawSigned(Wallet wallet, Action<BlockchainBToken.TXBToken> alter)
+    static byte[] CreateTXRawSigned(Blockchain.Wallet wallet, Action<BlockchainBToken.TXBToken> alter)
     {
       BlockchainBToken.TXBToken tX = CreateTXBToken(wallet.KeyPublicReceiving, wallet.Hash160KeyPublicReceiving);
       alter(tX);
@@ -664,7 +664,7 @@ internal partial class Testbench
       return tX.TXRaw;
     }
 
-    static bool IsLockTimeValidExpected(Wallet wallet, bool hasAnchor, int offsetLockTime, bool isValidExpected, ref string message)
+    static bool IsLockTimeValidExpected(Blockchain.Wallet wallet, bool hasAnchor, int offsetLockTime, bool isValidExpected, ref string message)
     {
       BlockchainBToken.TXBToken tX = hasAnchor
         ? CreateTXBToken(wallet.KeyPublicReceiving, wallet.Hash160KeyPublicReceiving, CreateTXOutputTokenAnchor(ID_TOKEN, 0))
@@ -681,7 +681,7 @@ internal partial class Testbench
     }
 
     // Counter-tested 2026-11-13 14:03
-    bool Test_BlockRules(Wallet wallet, ref string message)
+    bool Test_BlockRules(Blockchain.Wallet wallet, ref string message)
     {
       Console.WriteLine("  1. Block Rules: Reject unexpected header, missing or repeated TXs, wrong MerkleRoot.");
 

@@ -334,7 +334,7 @@ internal partial class Testbench
       CreateWalletFile(BlockchainBitcoin.NAME_TOKEN);
       BlockchainBitcoinEasy blockchain = new();
 
-      BlockchainBitcoin.TXBitcoin tXPayingWallet = CreateTXBitcoin(0, new TXOutputP2PKH(VALUE_OUTPUT_WALLET, blockchain.Wallet.Hash160KeyPublicReceiving));
+      BlockchainBitcoin.TXBitcoin tXPayingWallet = CreateTXBitcoin(0, new TXOutputP2PKH(VALUE_OUTPUT_WALLET, blockchain.WalletBlockchain.Hash160KeyPublicReceiving));
 
       Block blockFirst = CreateBlockBitcoin(CreateHeaderRootEasy().Hash, 1, CreateTXBitcoin(0, CreateTXOutputP2PKH()));
       Block blockPaying = CreateBlockBitcoin(blockFirst.Header.Hash, 2, CreateTXBitcoin(0, CreateTXOutputP2PKH()), tXPayingWallet);
@@ -408,7 +408,7 @@ internal partial class Testbench
     {
       tXAnchor = null;
 
-      if (!blockchain.TryCreateTXAnchor(CreateTXOutputTokenAnchor(ID_TOKEN, 1), FEE_ANCHOR, out _))
+      if (!blockchain.TryCreateTXAnchor(CreateTXOutputTokenAnchor(ID_TOKEN, 1), FEE_ANCHOR, out _, out _))
       {
         message = "Own anchor: TryCreateTXAnchor found no wallet output to spend.";
         return false;

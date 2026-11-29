@@ -1,6 +1,5 @@
 ﻿using System.Net;
 using System.Net.Sockets;
-using System.Net.WebSockets;
 using System.Text;
 using System.Text.Json;
 
@@ -16,7 +15,8 @@ internal partial class Testbench
     const string NAME_TOKEN_BTOKEN = "TokenBToken";
     const string TX_RAW_INVALID = "00";
 
-    ClientWebSocket ClientWebSocket = new();
+    HttpClient HttpClient = new();
+    string URLRPC;
 
 
     internal TestRPCServer(Testbench testbench)
@@ -45,10 +45,10 @@ internal partial class Testbench
         node.Start().GetAwaiter().GetResult();
         new RPCServer(node, portRPC).Start();
 
-        ClientWebSocket.ConnectAsync(new Uri($"ws://127.0.0.1:{portRPC}/"), CancellationToken.None).GetAwaiter().GetResult();
+        URLRPC = $"http://127.0.0.1:{portRPC}/";
 
         return Test_Methods(ref message)
-          && Test_SubmitTXBToken(node, ref message)
+          && Test_SubmitTXBTokenSigned(node, ref message)
           && Test_Errors(ref message);
       }
       finally
@@ -77,16 +77,16 @@ internal partial class Testbench
         && IsResult("stopMining", 2, Call("""{"jsonrpc":"2.0","id":2,"method":"stopMining"}"""), ref message);
     }
 
-    bool Test_SubmitTXBToken(Node node, ref string message)
+    bool Test_SubmitTXBTokenSigned(Node node, ref string message)
     {
-      Console.WriteLine("  2. RPC Submit: submitTXBToken returns Node's error for an invalid TX.");
+      Console.WriteLine("  2. RPC Submit: submitTXBTokenSigned returns Node's error for an invalid TX.");
 
       string messageNode;
 
       try
       {
-        node.SubmitTXBToken(Convert.FromHexString(TX_RAW_INVALID)).GetAwaiter().GetResult();
-        message = "submitTXBToken: Node accepted the invalid TX.";
+        node.SubmitTXBTokenSigned(Convert.FromHexString(TX_RAW_INVALID), []).GetAwaiter().GetResult();
+        message = "submitTXBTokenSigned: Node accepted the invalid TX.";
         return false;
       }
       catch (Exception exception)
@@ -94,7 +94,7 @@ internal partial class Testbench
         messageNode = exception.Message;
       }
 
-      return IsError("submitTXBToken", messageNode, Call($$$"""{"jsonrpc":"2.0","id":3,"method":"submitTXBToken","params":{"tXRaw":"{{{TX_RAW_INVALID}}}"}}"""), ref message);
+      return IsError("submitTXBTokenSigned", messageNode, Call($$$"""{"jsonrpc":"2.0","id":3,"method":"submitTXBTokenSigned","params":{"tXUnsigned":"{{{TX_RAW_INVALID}}}","signature":""}}"""), ref message);
     }
 
     bool Test_Errors(ref string message)
@@ -109,24 +109,9 @@ internal partial class Testbench
 
     JsonElement Call(string body)
     {
-      ClientWebSocket.SendAsync(
-        new ArraySegment<byte>(Encoding.UTF8.GetBytes(body)),
-        WebSocketMessageType.Text,
-        endOfMessage: true,
-        CancellationToken.None).GetAwaiter().GetResult();
+      using HttpResponseMessage response = HttpClient.PostAsync(URLRPC, new StringContent(body, Encoding.UTF8)).GetAwaiter().GetResult();
 
-      using MemoryStream response = new();
-      byte[] buffer = new byte[4096];
-      WebSocketReceiveResult result;
-
-      do
-      {
-        result = ClientWebSocket.ReceiveAsync(new ArraySegment<byte>(buffer), CancellationToken.None).GetAwaiter().GetResult();
-        response.Write(buffer, 0, result.Count);
-      }
-      while (!result.EndOfMessage);
-
-      using JsonDocument document = JsonDocument.Parse(response.ToArray());
+      using JsonDocument document = JsonDocument.Parse(response.Content.ReadAsByteArrayAsync().GetAwaiter().GetResult());
 
       return document.RootElement.Clone();
     }
