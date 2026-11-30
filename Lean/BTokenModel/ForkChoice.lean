@@ -3,6 +3,7 @@ import BTokenModel.TX
 namespace BTokenModel
 
 def COUNT_MAX_BLOCKS_STORED : Nat := 2054
+def BITCOIN_REORG_MARGIN : Nat := 6
 
 def drawAnchorsWinner (sha256 : ByteArray → ByteArray) (hashBlockBitcoin : ByteArray)
     (anchors : List TXOutputTokenAnchor) : List TXOutputTokenAnchor :=
@@ -72,10 +73,19 @@ def isAncestorOfTip (node : NodeForkChoice β σ) (header : HeaderAnchored) : Bo
   (node.getAncestors node.tip).any fun (ancestor : HeaderAnchored) => bytesEqual ancestor.hash header.hash
 
 def getHeightBlockStoredOldest (node : NodeForkChoice β σ) : Nat :=
-  if node.tip.height > node.base.height then
-    max (node.base.height + 1) (node.tip.height + 1 - COUNT_MAX_BLOCKS_STORED)
-  else
-    node.base.height
+  node.tip.height + 1 - COUNT_MAX_BLOCKS_STORED
+
+def getPathFromFork (node : NodeForkChoice β σ) (header : HeaderAnchored) : List HeaderAnchored :=
+  (node.getAncestors header).dropWhile node.isAncestorOfTip
+
+def reinstallWhenForkBelowBase (node : NodeForkChoice β σ) (installAt : HeaderAnchored → σ) (header : HeaderAnchored) :
+    NodeForkChoice β σ :=
+  match node.getPathFromBase header with
+  | some _ => node
+  | none =>
+    match (node.getAncestors header).find? fun (ancestor : HeaderAnchored) => ancestor.height == header.height - BITCOIN_REORG_MARGIN with
+    | some baseNew => { node with base := baseNew, stateBase := installAt baseNew, tip := baseNew }
+    | none => node
 
 def cutOff (node : NodeForkChoice β σ) (header : HeaderAnchored) : NodeForkChoice β σ :=
   let headers := collect node.headers.length [header.hash] node.headers
@@ -134,18 +144,22 @@ def dropForksDeep (node : NodeForkChoice β σ) : NodeForkChoice β σ :=
       | none => false
   rootsForkDeep.foldl cutOff node
 
-def updateTip (node : NodeForkChoice β σ) (accept : σ → HeaderAnchored → β → Except String σ) : NodeForkChoice β σ :=
-  loop (node.headers.length + 1) node
+def updateTip (node : NodeForkChoice β σ) (accept : σ → HeaderAnchored → β → Except String σ)
+    (installAt : HeaderAnchored → σ) : NodeForkChoice β σ :=
+  loop ((node.headers.length + 1) * (node.headers.length + 1)) node
 where
   loop : Nat → NodeForkChoice β σ → NodeForkChoice β σ
     | 0, current => current.dropForksDeep
     | fuel + 1, current =>
       let candidates := current.headers.filterMap fun (header : HeaderAnchored) =>
         if header.height > current.tip.height then
-          match current.getPathFromBase header with
-          | some path =>
-            if path.all fun (step : HeaderAnchored) => (current.findBlock step).isSome then some (header, path) else none
-          | none => none
+          if (current.getPathFromFork header).all fun (step : HeaderAnchored) => (current.findBlock step).isSome then
+            match (current.reinstallWhenForkBelowBase installAt header).getPathFromBase header with
+            | some path =>
+              if path.all fun (step : HeaderAnchored) => (current.findBlock step).isSome then some (header, path) else none
+            | none => none
+          else
+            none
         else
           none
       match findTallest (candidates.map Prod.fst) (fun _ => false) with
@@ -154,8 +168,9 @@ where
         match candidates.find? fun (candidate : HeaderAnchored × List HeaderAnchored) => bytesEqual candidate.1.hash tallest.hash with
         | none => current.dropForksDeep
         | some (_, path) =>
-          let (reached, _, rejected) := current.validatePath accept path
-          let switched := { current with tip := reached }
+          let reinstalled := current.reinstallWhenForkBelowBase installAt tallest
+          let (reached, _, rejected) := reinstalled.validatePath accept path
+          let switched := { reinstalled with tip := reached }
           loop fuel (match rejected with
             | some header => switched.cutOff header
             | none => switched)
@@ -192,7 +207,7 @@ def handle (node : NodeForkChoice β σ) (sha256 : ByteArray → ByteArray) (iDT
   | .blockBitcoin hash anchors =>
     let winners := (drawAnchorsWinner sha256 hash anchors).filter fun (anchor : TXOutputTokenAnchor) => bytesEqual anchor.iDToken iDToken
     let inserted := winners.foldl (fun (current : NodeForkChoice β σ) (anchor : TXOutputTokenAnchor) => current.insertHeaderPlaceholder hash anchor) node
-    (inserted.resyncWhenBehindWindowStored installAt).updateTip accept
+    (inserted.resyncWhenBehindWindowStored installAt).updateTip accept installAt
   | .rollBackBlockBitcoin hash =>
     let anchored := node.headers.filter fun (header : HeaderAnchored) => bytesEqual header.hashBlockBitcoin hash
     let rolledBack := anchored.foldl
@@ -206,10 +221,10 @@ def handle (node : NodeForkChoice β σ) (sha256 : ByteArray → ByteArray) (iDT
             current
         current.cutOff header)
       node
-    rolledBack.updateTip accept
+    rolledBack.updateTip accept installAt
   | .blockBToken hash block =>
     match node.findHeader hash, node.blocks.any fun (entry : ByteArray × β) => bytesEqual entry.1 hash with
-    | some _, false => ({ node with blocks := node.blocks ++ [(hash, block)] } : NodeForkChoice β σ).updateTip accept
+    | some _, false => ({ node with blocks := node.blocks ++ [(hash, block)] } : NodeForkChoice β σ).updateTip accept installAt
     | _, _ => node
 
 end NodeForkChoice
