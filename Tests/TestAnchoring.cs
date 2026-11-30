@@ -50,7 +50,6 @@ internal partial class Testbench
         : base(NAME_TOKEN_CHILD, liteDatabase, blockchainParent, NAME_ID_TOKEN_CHILD)
       { }
 
-      // Counter-tested 2026-11-13 19:05
       internal static bool TestAnchoredFollow(Wallet wallet, ref string message)
       {
         Console.WriteLine("  1. Anchored Follow: Insert each Ledger block once its anchor arrives.");
@@ -81,7 +80,6 @@ internal partial class Testbench
         return true;
       }
 
-      // Counter-tested 2026-11-13 19:05
       internal static bool TestAwaitingAnchor(Wallet wallet, ref string message)
       {
         Console.WriteLine("  2. Awaiting Anchor: Insert a stored block at once when its anchor arrives.");
@@ -154,7 +152,6 @@ internal partial class Testbench
         return blockchain.IsSynchronized(ledger, $"{nameCaseDropped}, received after the request", 2, ref message);
       }
 
-      // Counter-tested 2026-11-14 03:01
       internal static bool TestParentRollback(Wallet wallet, ref string message)
       {
         Console.WriteLine("  4. Parent Rollback: Roll back with Bitcoin, re-anchor rolled-back blocks from the store.");
@@ -189,7 +186,6 @@ internal partial class Testbench
           && blockchain.IsRequestingNoBlock(nameCaseReanchored, ref message);
       }
 
-      // Counter-tested 2026-11-14 03:01
       internal static bool TestRestartAnchored(Wallet wallet, ref string message)
       {
         Console.WriteLine("  5. Restart Anchored: Re-anchor stored blocks through the reloaded Bitcoin chain.");

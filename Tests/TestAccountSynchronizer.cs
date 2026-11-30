@@ -137,7 +137,6 @@ internal partial class Testbench
           .IsSynchronized(ledger, "Account synchronizer, restart without the stored block the accounts applied last", 5, ref message);
       }
 
-      // Counter-tested 2026-11-13 17:16
       internal static bool TestReplayRejection(Wallet wallet, ref string message)
       {
         Console.WriteLine("  8. Replay Rejection: Reject a failing stored block during the replay, then follow.");
@@ -270,7 +269,6 @@ internal partial class Testbench
         return blockchain.IsSynchronized(ledger, "Account synchronizer, segments downloaded again after the rollback below the installed height", HEIGHT_TIP_WINDOW, ref message);
       }
 
-      // Counter-tested 2026-11-13 17:16
       static bool TestFaultySegment(Ledger ledger, BlockchainSynchronizing server, ref string message)
       {
         Console.WriteLine("  6. Faulty Segment: Reject the block committing to an invalid segment, then install.");
@@ -295,7 +293,6 @@ internal partial class Testbench
         return blockchain.IsSynchronized(ledger, "Account synchronizer, segments downloaded after the block with the invalid segment was replaced", HEIGHT_TIP_WINDOW, ref message);
       }
 
-      // Counter-tested 2026-11-13 17:16
       static bool TestFaultyCarriedBlock(Wallet wallet, Ledger ledger, BlockchainSynchronizing server, ref string message)
       {
         Console.WriteLine("  7. Faulty Carried Block: Reject a carried block failing during installation, then install.");

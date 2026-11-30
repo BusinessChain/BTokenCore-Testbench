@@ -382,7 +382,6 @@ internal partial class Testbench
         return false;
       }
 
-      // Counter-tested 2026-11-14 03:43
       internal static bool TestBurntSlot(Wallet wallet, ref string message)
       {
         Console.WriteLine("  8. Burnt Slot: Replacement anchor wins after a withheld anchor winner.");
@@ -399,7 +398,6 @@ internal partial class Testbench
           && blockchain.TryMineBlock($"{NAME_CASE}, block mined on the replacement", out _, ref message);
       }
 
-      // Counter-tested 2026-11-14 03:01
       internal static bool TestLateTie(Wallet wallet, ref string message)
       {
         Console.WriteLine("  11. Late Tie: Keep the honest tip when the withheld block arrives.");
@@ -425,7 +423,6 @@ internal partial class Testbench
           && blockchain.TryMineBlock($"{NAME_CASE}, block mined on the replacement", out _, ref message);
       }
 
-      // Counter-tested 2026-11-14 03:01
       internal static bool TestLateBehind(Wallet wallet, ref string message)
       {
         Console.WriteLine("  12. Late Behind: Ignore an unrequested withheld block behind the honest fork.");
@@ -517,7 +514,6 @@ internal partial class Testbench
           && blockchain.IsRequestingNoBlock(nameCaseNext, ref message);
       }
 
-      // Counter-tested 2026-11-14 03:43
       internal static bool TestWithheldRun(Wallet wallet, ref string message)
       {
         Console.WriteLine("  10. Withheld Run: Honest block outruns two withheld anchor winners.");
@@ -533,7 +529,6 @@ internal partial class Testbench
         return blockchain.TryOutrunWithheldRun(NAME_CASE, ledger, anchorWithheldFirst, anchorWithheldSecond, ref message);
       }
 
-      // Counter-tested 2026-11-14 03:57
       internal static bool TestLateRun(Wallet wallet, ref string message)
       {
         Console.WriteLine("  13. Late Run: Keep the honest tip when two withheld blocks tie.");
