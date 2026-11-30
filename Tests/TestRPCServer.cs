@@ -14,6 +14,7 @@ internal partial class Testbench
   {
     const string NAME_TOKEN_BTOKEN = "TokenBToken";
     const string TX_RAW_INVALID = "00";
+    const string SIGNATURE_INVALID = "00";
 
     HttpClient HttpClient = new();
     string URLRPC;
@@ -72,7 +73,7 @@ internal partial class Testbench
     {
       Console.WriteLine("  1. RPC Methods: startMining and stopMining return results with their ids.");
 
-      return IsResult("startMining", 1, Call("""{"jsonrpc":"2.0","id":1,"method":"startMining","params":{"countAnchorsPer10Minutes":1,"feeAnchor":1000}}"""), ref message)
+      return IsResult("startMining", 1, Call("""{"jsonrpc":"2.0","id":1,"method":"startMining","params":{"budget":1000}}"""), ref message)
         && IsResult("stopMining", 2, Call("""{"jsonrpc":"2.0","id":2,"method":"stopMining"}"""), ref message);
     }
 
@@ -84,7 +85,7 @@ internal partial class Testbench
 
       try
       {
-        rPCServer.SubmitTXBTokenSigned(Convert.FromHexString(TX_RAW_INVALID), []).GetAwaiter().GetResult();
+        rPCServer.SubmitTXBTokenSigned(Convert.FromHexString(TX_RAW_INVALID), Convert.FromHexString(SIGNATURE_INVALID)).GetAwaiter().GetResult();
         message = "submitTXBTokenSigned: Node accepted the invalid TX.";
         return false;
       }
@@ -93,7 +94,7 @@ internal partial class Testbench
         messageNode = exception.Message;
       }
 
-      return IsError("submitTXBTokenSigned", messageNode, Call($$$"""{"jsonrpc":"2.0","id":3,"method":"submitTXBTokenSigned","params":{"tXUnsigned":"{{{TX_RAW_INVALID}}}","signature":""}}"""), ref message);
+      return IsError("submitTXBTokenSigned", messageNode, Call($$$"""{"jsonrpc":"2.0","id":3,"method":"submitTXBTokenSigned","params":{"tXUnsigned":"{{{TX_RAW_INVALID}}}","signature":"{{{SIGNATURE_INVALID}}}"}}"""), ref message);
     }
 
     bool Test_Errors(ref string message)

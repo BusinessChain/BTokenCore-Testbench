@@ -194,8 +194,6 @@ internal partial class Testbench
         if (!TryStartNode(wallet, NAME_CASE, VALUE_FUNDING, out BlockchainMining blockchain, out _, ref message))
           return false;
 
-        blockchain.MinerTestbench.SetFeeAnchor();
-
         if (!blockchain.MinerTestbench.TryMineAnchor(NAME_CASE, () => blockchain.MinerTestbench.Miner.MineBlock(0), out BlockchainBitcoin.TXBitcoin tXAnchor, ref message)
           || !blockchain.IsAnchorSpending($"{NAME_CASE}, first anchor", tXAnchor, blockchain.TXFunding.Hash, 0, FEE_ANCHOR, ref message))
           return false;
@@ -231,8 +229,6 @@ internal partial class Testbench
 
         if (!TryStartNode(wallet, NAME_CASE, VALUE_FUNDING, out BlockchainMining blockchain, out _, ref message))
           return false;
-
-        blockchain.MinerTestbench.SetFeeAnchor();
 
         string nameCasePending = $"{NAME_CASE}, anchor at the Bitcoin tip kept";
 
@@ -276,8 +272,6 @@ internal partial class Testbench
         if (!TryStartNode(wallet, NAME_CASE_UNAFFORDABLE, FEE_ANCHOR + LENGTH_ANCHOR - 1, out BlockchainMining blockchainPoor, out _, ref message))
           return false;
 
-        blockchainPoor.MinerTestbench.SetFeeAnchor();
-
         if (!blockchainPoor.MinerTestbench.TryMineAnchor(NAME_CASE_UNAFFORDABLE, () => blockchainPoor.MinerTestbench.Miner.MineBlock(0), out BlockchainBitcoin.TXBitcoin tXMissedPoor, ref message)
           || !blockchainPoor.TryMissAnchor(NAME_CASE_UNAFFORDABLE, [], 1, ref message)
           || !IsAccepted($"{NAME_CASE_UNAFFORDABLE}, mining round replacing missed anchors", blockchainPoor.MinerTestbench.ReplaceAnchorsMissed, ref message))
@@ -302,8 +296,6 @@ internal partial class Testbench
 
         if (!TryStartNode(wallet, NAME_CASE, VALUE_FUNDING, out BlockchainMining blockchain, out _, ref message))
           return false;
-
-        blockchain.MinerTestbench.SetFeeAnchor();
 
         if (!blockchain.MinerTestbench.TryMineAnchor(NAME_CASE, () => blockchain.MinerTestbench.Miner.MineBlock(0), out BlockchainBitcoin.TXBitcoin tXAnchor, ref message))
           return false;
@@ -347,8 +339,6 @@ internal partial class Testbench
 
         if (!TryStartNode(wallet, NAME_CASE, VALUE_FUNDING, out BlockchainMining blockchain, out _, ref message))
           return false;
-
-        blockchain.MinerTestbench.SetFeeAnchor();
 
         if (!blockchain.MinerTestbench.TryMineAnchor(NAME_CASE, () => blockchain.MinerTestbench.Miner.MineBlock(0), out BlockchainBitcoin.TXBitcoin tXMissed, ref message)
           || !blockchain.TryMissAnchor(NAME_CASE, [], 1, ref message)
@@ -403,8 +393,6 @@ internal partial class Testbench
           || !blockchain.TryCreateAccountsSwept(NAME_CASE, ledger, wallet, 2, ref message))
           return false;
 
-        blockchain.MinerTestbench.SetFeeAnchor();
-
         TXOutputTokenAnchor anchorWithheld = BlockchainParentFake.CreateAnchor(RandomNumberGenerator.GetBytes(32), blockchain.ChainRoot.HeaderTipBlockchain.Hash);
 
         return blockchain.TryWinSlotAfterWithheld(NAME_CASE, ledger, anchorWithheld, ref message)
@@ -421,8 +409,6 @@ internal partial class Testbench
         if (!TryStartNode(wallet, NAME_CASE, VALUE_FUNDING, out BlockchainMining blockchain, out Ledger ledger, ref message)
           || !TryCreateBlocksWithheld(NAME_CASE, ledger, wallet, 1, out List<Block> blocksWithheld, ref message))
           return false;
-
-        blockchain.MinerTestbench.SetFeeAnchor();
 
         Block blockWithheld = blocksWithheld[0];
         TXOutputTokenAnchor anchorWithheld = BlockchainParentFake.CreateAnchor(blockWithheld.Header.Hash, blockWithheld.Header.HashPrevious);
@@ -449,8 +435,6 @@ internal partial class Testbench
         if (!TryStartNode(wallet, NAME_CASE, VALUE_FUNDING, out BlockchainMining blockchain, out Ledger ledger, ref message)
           || !TryCreateBlocksWithheld(NAME_CASE, ledger, wallet, 1, out List<Block> blocksWithheld, ref message))
           return false;
-
-        blockchain.MinerTestbench.SetFeeAnchor();
 
         Block blockWithheld = blocksWithheld[0];
         TXOutputTokenAnchor anchorWithheld = BlockchainParentFake.CreateAnchor(blockWithheld.Header.Hash, blockWithheld.Header.HashPrevious);
@@ -511,8 +495,6 @@ internal partial class Testbench
         if (!TryStartNode(wallet, NAME_CASE, VALUE_FUNDING, out BlockchainMining blockchain, out Ledger ledger, ref message))
           return false;
 
-        blockchain.MinerTestbench.SetFeeAnchor();
-
         int heightTip = blockchain.GetHeight();
         TXOutputTokenAnchor anchorWithheld = BlockchainParentFake.CreateAnchor(RandomNumberGenerator.GetBytes(32), blockchain.ChainRoot.HeaderTipBlockchain.Hash);
 
@@ -545,8 +527,6 @@ internal partial class Testbench
         if (!TryStartNode(wallet, NAME_CASE, VALUE_FUNDING, out BlockchainMining blockchain, out Ledger ledger, ref message))
           return false;
 
-        blockchain.MinerTestbench.SetFeeAnchor();
-
         TXOutputTokenAnchor anchorWithheldFirst = BlockchainParentFake.CreateAnchor(RandomNumberGenerator.GetBytes(32), blockchain.ChainRoot.HeaderTipBlockchain.Hash);
         TXOutputTokenAnchor anchorWithheldSecond = BlockchainParentFake.CreateAnchor(RandomNumberGenerator.GetBytes(32), anchorWithheldFirst.HashBlockReferenced);
 
@@ -563,8 +543,6 @@ internal partial class Testbench
         if (!TryStartNode(wallet, NAME_CASE, VALUE_FUNDING, out BlockchainMining blockchain, out Ledger ledger, ref message)
           || !TryCreateBlocksWithheld(NAME_CASE, ledger, wallet, 2, out List<Block> blocksWithheld, ref message))
           return false;
-
-        blockchain.MinerTestbench.SetFeeAnchor();
 
         TXOutputTokenAnchor anchorWithheldFirst = BlockchainParentFake.CreateAnchor(blocksWithheld[0].Header.Hash, blocksWithheld[0].Header.HashPrevious);
         TXOutputTokenAnchor anchorWithheldSecond = BlockchainParentFake.CreateAnchor(blocksWithheld[1].Header.Hash, blocksWithheld[1].Header.HashPrevious);
@@ -1000,6 +978,7 @@ internal partial class Testbench
         blockchain.MinerTestbench = new(blockchain);
         blockchain.Load();
         blockchain.TXFunding = blockchain.MinerTestbench.Fund(valueFunding);
+        blockchain.MinerTestbench.SetFeeAnchor();
 
         return blockchain.MinerTestbench.TryConnectPeerBitcoin(nameCase, ref message)
           && blockchain.TryDeliverBlocksLedgerNew(nameCase, ledger, ref message);

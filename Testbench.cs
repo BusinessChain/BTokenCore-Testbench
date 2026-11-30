@@ -78,23 +78,24 @@ internal partial class Testbench
       new TestNetwork(this),
       new TestRPCServer(this)
     };
+
+    if (args.Length > 0)
+      Tests = [.. Tests.Where(t => args.Contains(t.GetType().Name))];
   }
 
   internal void Start()
   {
-    string pathWallet = Path.GetTempFileName();
+    string nameToken = Guid.NewGuid().ToString("N");
 
     try
     {
-      File.WriteAllText(pathWallet, Crypto.GenerateKeyPrivate());
-
-      Wallet = new(pathWallet);
+      Wallet = new(nameToken);
 
       RunTests();
     }
     finally
     {
-      File.Delete(pathWallet);
+      Directory.Delete($"Wallet{nameToken}", recursive: true);
     }
   }
 

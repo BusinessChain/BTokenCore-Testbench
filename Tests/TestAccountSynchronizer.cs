@@ -174,7 +174,7 @@ internal partial class Testbench
         if (!TryCreateLedger(wallet, out Ledger ledger, ref message))
           return false;
 
-        TXBToken tXSpend = ledger.CreateTXSpend(wallet, CreateIDAccount(1001, 2), VALUE_SPEND, t => { });
+        TXBToken tXSpend = ParseTXRaw(ledger.CreateTXSpend(wallet, CreateIDAccount(1001, 2), VALUE_SPEND, t => { }).TXRaw);
 
         BlockchainSynchronizing blockchain = StartNodeWithoutAccounts(ledger.GetBlocksInserted());
 
