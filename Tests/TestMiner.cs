@@ -44,12 +44,18 @@ internal partial class Testbench
     {
       const string NAME_TOKEN = "TestMiner";
       const int LENGTH_ANCHOR = 10 + 148 + 9 + TXOutputTokenAnchor.LENGTH_SCRIPT_ANCHOR_TOKEN + 34;
-      const int COUNT_ANCHORS_PER_10_MINUTES_TIMER = 600;
+      const long BUDGET_TICKING = 600_000;
+      const long BUDGET_IDLE = 1;
       const int SECONDS_TIMEOUT_TIMER = 3;
       const int SECONDS_TIMEOUT_RECEIVE = 10;
       const int COUNT_ACCOUNTS_MAX = 100;
       const int INDEX_SEGMENT_MIN_WALLET_TEMP = 16;
+      const string IP_PEER_BITCOIN = "10.0.5.1";
+      const uint PROTOCOL_VERSION_PEER = 1;
+      const string COMMAND_VERSION = "version";
+      const string COMMAND_VERACK = "verack";
 
+      MinerTestbench MinerTestbench;
       BlockchainBitcoin.TXBitcoin TXFunding;
 
       BlockchainMining(LiteDatabase liteDatabase, BlockchainParentFake blockchainParent)
@@ -197,29 +203,29 @@ internal partial class Testbench
 
         blockchain.SetFeeAnchor();
 
-        if (!blockchain.TryMineAnchor(NAME_CASE, blockchain.MinerBlockchain.MineBlock, out BlockchainBitcoin.TXBitcoin tXAnchor, ref message)
+        if (!blockchain.MinerTestbench.TryMineAnchor(NAME_CASE, () => blockchain.MinerTestbench.Miner.MineBlock(0), out BlockchainBitcoin.TXBitcoin tXAnchor, ref message)
           || !blockchain.IsAnchorSpending($"{NAME_CASE}, first anchor", tXAnchor, blockchain.TXFunding.Hash, 0, FEE_ANCHOR, ref message))
           return false;
 
         if (tXAnchor.TXOutputs.Count != 2
           || tXAnchor.TXOutputs[1] is not TXOutputP2PKH outputChange
           || outputChange.Value != VALUE_FUNDING - FEE_ANCHOR
-          || !outputChange.IDAccount.IsAllBytesEqual(blockchain.ParentFake.WalletBlockchain.Hash160KeyPublicReceiving))
+          || !outputChange.IDAccount.IsAllBytesEqual(blockchain.MinerTestbench.Anchorer.Wallet.Hash160KeyPublicReceiving))
         {
-          message = $"{NAME_CASE}: the first anchor lacks a change output of {VALUE_FUNDING - FEE_ANCHOR} to the parent's wallet.";
+          message = $"{NAME_CASE}: the first anchor lacks a change output of {VALUE_FUNDING - FEE_ANCHOR} to the anchorer's wallet.";
           return false;
         }
 
         if (!blockchain.TryInsertAnchored(NAME_CASE, tXAnchor, out _, ref message))
           return false;
 
-        if (blockchain.ParentFake.GetTX(tXAnchor.Hash) != null || blockchain.ParentFake.CountAnchorsReplaceable(FEE_ANCHOR) != 0)
+        if (blockchain.IsAnchorUnconfirmed(tXAnchor) || blockchain.MinerTestbench.Anchorer.CountAnchorsMissed(DateTime.MaxValue) != 0)
         {
           message = $"{NAME_CASE}: the anchor mined into the Bitcoin block is not confirmed.";
           return false;
         }
 
-        return blockchain.TryMineAnchor($"{NAME_CASE}, next anchor", blockchain.MinerBlockchain.MineBlock, out BlockchainBitcoin.TXBitcoin tXAnchorNext, ref message)
+        return blockchain.MinerTestbench.TryMineAnchor($"{NAME_CASE}, next anchor", () => blockchain.MinerTestbench.Miner.MineBlock(0), out BlockchainBitcoin.TXBitcoin tXAnchorNext, ref message)
           && blockchain.IsAnchorSpending($"{NAME_CASE}, next anchor", tXAnchorNext, tXAnchor.Hash, 1, FEE_ANCHOR, ref message);
       }
 
@@ -237,13 +243,13 @@ internal partial class Testbench
 
         string nameCasePending = $"{NAME_CASE}, anchor at the Bitcoin tip kept";
 
-        if (!blockchain.TryMineAnchor(NAME_CASE, blockchain.MinerBlockchain.MineBlock, out BlockchainBitcoin.TXBitcoin tXMissed, ref message)
-          || !blockchain.TryMineAnchor(nameCasePending, blockchain.MinerBlockchain.ReplaceAnchorsMissed, out BlockchainBitcoin.TXBitcoin tXPending, ref message))
+        if (!blockchain.MinerTestbench.TryMineAnchor(NAME_CASE, () => blockchain.MinerTestbench.Miner.MineBlock(0), out BlockchainBitcoin.TXBitcoin tXMissed, ref message)
+          || !blockchain.MinerTestbench.TryMineAnchor(nameCasePending, blockchain.ReplaceAnchorsMissed, out BlockchainBitcoin.TXBitcoin tXPending, ref message))
           return false;
 
         if (!tXPending.Hash.IsAllBytesEqual(tXMissed.Hash))
         {
-          message = $"{nameCasePending}: ReplaceAnchorsMissed replaced the anchor built on the Bitcoin tip.";
+          message = $"{nameCasePending}: the mining round replacing missed anchors replaced the anchor built on the Bitcoin tip.";
           return false;
         }
 
@@ -253,11 +259,11 @@ internal partial class Testbench
         long feeReplacement = Math.Max(FEE_ANCHOR, tXMissed.Fee + LENGTH_ANCHOR);
         string nameCaseReplaced = $"{NAME_CASE}, anchor replaced";
 
-        if (!blockchain.TryMineAnchor(nameCaseReplaced, blockchain.MinerBlockchain.ReplaceAnchorsMissed, out BlockchainBitcoin.TXBitcoin tXReplacement, ref message)
+        if (!blockchain.MinerTestbench.TryMineAnchor(nameCaseReplaced, blockchain.ReplaceAnchorsMissed, out BlockchainBitcoin.TXBitcoin tXReplacement, ref message)
           || !blockchain.IsAnchorSpending(nameCaseReplaced, tXReplacement, blockchain.TXFunding.Hash, 0, feeReplacement, ref message))
           return false;
 
-        if (blockchain.ParentFake.GetTX(tXMissed.Hash) != null)
+        if (blockchain.IsAnchorUnconfirmed(tXMissed))
         {
           message = $"{nameCaseReplaced}: the missed anchor is still an own unconfirmed TX.";
           return false;
@@ -279,15 +285,17 @@ internal partial class Testbench
 
         blockchainPoor.SetFeeAnchor();
 
-        if (!blockchainPoor.TryMineAnchor(NAME_CASE_UNAFFORDABLE, blockchainPoor.MinerBlockchain.MineBlock, out _, ref message)
-          || !blockchainPoor.TryMissAnchor(NAME_CASE_UNAFFORDABLE, [], 0, ref message)
-          || !IsAccepted($"{NAME_CASE_UNAFFORDABLE}, ReplaceAnchorsMissed", blockchainPoor.MinerBlockchain.ReplaceAnchorsMissed, ref message))
+        if (!blockchainPoor.MinerTestbench.TryMineAnchor(NAME_CASE_UNAFFORDABLE, () => blockchainPoor.MinerTestbench.Miner.MineBlock(0), out BlockchainBitcoin.TXBitcoin tXMissedPoor, ref message)
+          || !blockchainPoor.TryMissAnchor(NAME_CASE_UNAFFORDABLE, [], 1, ref message)
+          || !IsAccepted($"{NAME_CASE_UNAFFORDABLE}, mining round replacing missed anchors", blockchainPoor.ReplaceAnchorsMissed, ref message))
           return false;
 
-        if (blockchainPoor.ParentFake.GetHashesTXOwnedUnconfirmed().Count == 0)
+        List<BlockchainBitcoin.TXBitcoin> anchorsPoor = blockchainPoor.MinerTestbench.Anchorer.GetAnchorsUnconfirmed();
+
+        if (anchorsPoor.Count == 1 && anchorsPoor[0].Hash.IsAllBytesEqual(tXMissedPoor.Hash))
           return true;
 
-        message = $"{NAME_CASE_UNAFFORDABLE}: ReplaceAnchorsMissed created an anchor the output cannot pay.";
+        message = $"{NAME_CASE_UNAFFORDABLE}: the mining round replacing missed anchors created an anchor the output cannot pay.";
         return false;
       }
 
@@ -304,7 +312,7 @@ internal partial class Testbench
 
         blockchain.SetFeeAnchor();
 
-        if (!blockchain.TryMineAnchor(NAME_CASE, blockchain.MinerBlockchain.MineBlock, out BlockchainBitcoin.TXBitcoin tXAnchor, ref message))
+        if (!blockchain.MinerTestbench.TryMineAnchor(NAME_CASE, () => blockchain.MinerTestbench.Miner.MineBlock(0), out BlockchainBitcoin.TXBitcoin tXAnchor, ref message))
           return false;
 
         List<int> lockTimes = [tXAnchor.LockTime];
@@ -312,7 +320,7 @@ internal partial class Testbench
         for (int i = 0; i < COUNT_REPLACEMENTS; i++)
         {
           if (!blockchain.TryMissAnchor(NAME_CASE, [], 1, ref message)
-            || !blockchain.TryMineAnchor($"{NAME_CASE}, replacement {i + 1}", blockchain.MinerBlockchain.ReplaceAnchorsMissed, out tXAnchor, ref message))
+            || !blockchain.MinerTestbench.TryMineAnchor($"{NAME_CASE}, replacement {i + 1}", blockchain.ReplaceAnchorsMissed, out tXAnchor, ref message))
             return false;
 
           lockTimes.Add(tXAnchor.LockTime);
@@ -349,9 +357,9 @@ internal partial class Testbench
 
         blockchain.SetFeeAnchor();
 
-        if (!blockchain.TryMineAnchor(NAME_CASE, blockchain.MinerBlockchain.MineBlock, out BlockchainBitcoin.TXBitcoin tXMissed, ref message)
+        if (!blockchain.MinerTestbench.TryMineAnchor(NAME_CASE, () => blockchain.MinerTestbench.Miner.MineBlock(0), out BlockchainBitcoin.TXBitcoin tXMissed, ref message)
           || !blockchain.TryMissAnchor(NAME_CASE, [], 1, ref message)
-          || !blockchain.TryMineAnchor($"{NAME_CASE}, replacement", blockchain.MinerBlockchain.ReplaceAnchorsMissed, out BlockchainBitcoin.TXBitcoin tXReplacement, ref message))
+          || !blockchain.MinerTestbench.TryMineAnchor($"{NAME_CASE}, replacement", blockchain.ReplaceAnchorsMissed, out BlockchainBitcoin.TXBitcoin tXReplacement, ref message))
           return false;
 
         byte[] hashMissed = tXMissed.TXOutputs.OfType<TXOutputTokenAnchor>().Single().HashBlockReferenced;
@@ -456,7 +464,7 @@ internal partial class Testbench
         string nameCaseNext = $"{NAME_CASE}, block mined on the replacement";
 
         if (!blockchain.TryWinSlotAfterWithheld(NAME_CASE, ledger, anchorWithheld, ref message, isRequestingWithheld: false)
-          || !blockchain.TryMineAnchor(nameCaseNext, blockchain.MinerBlockchain.MineBlock, out BlockchainBitcoin.TXBitcoin tXNext, ref message)
+          || !blockchain.MinerTestbench.TryMineAnchor(nameCaseNext, () => blockchain.MinerTestbench.Miner.MineBlock(0), out BlockchainBitcoin.TXBitcoin tXNext, ref message)
           || !blockchain.TryInsertAnchoredSynchronized(nameCaseNext, ledger, tXNext, ref message))
           return false;
 
@@ -474,11 +482,11 @@ internal partial class Testbench
         string nameCaseWithheld = $"{nameCase}, slot won by the withheld block";
         string nameCaseReplaced = $"{nameCase}, replacement anchor";
 
-        return TryMineAnchor(nameCase, MinerBlockchain.MineBlock, out _, ref message)
+        return MinerTestbench.TryMineAnchor(nameCase, () => MinerTestbench.Miner.MineBlock(0), out _, ref message)
           && TryMissAnchor(nameCaseWithheld, [], 1, ref message, anchorWithheld)
           && IsAtHeight(nameCaseWithheld, heightTip, ref message)
           && (!isRequestingWithheld || IsRequestingBlock(nameCaseWithheld, anchorWithheld.HashBlockReferenced, ref message))
-          && TryMineAnchor(nameCaseReplaced, MinerBlockchain.ReplaceAnchorsMissed, out BlockchainBitcoin.TXBitcoin tXReplacement, ref message)
+          && MinerTestbench.TryMineAnchor(nameCaseReplaced, ReplaceAnchorsMissed, out BlockchainBitcoin.TXBitcoin tXReplacement, ref message)
           && TryInsertAnchoredSynchronized(nameCaseReplaced, ledger, tXReplacement, ref message)
           && IsRequestingNoBlock(nameCaseReplaced, ref message);
       }
@@ -515,12 +523,12 @@ internal partial class Testbench
         int heightTip = blockchain.GetHeight();
         TXOutputTokenAnchor anchorWithheld = BlockchainParentFake.CreateAnchor(RandomNumberGenerator.GetBytes(32), blockchain.ChainRoot.HeaderTipBlockchain.Hash);
 
-        if (!blockchain.TryMineAnchor(NAME_CASE, blockchain.MinerBlockchain.MineBlock, out BlockchainBitcoin.TXBitcoin tXLosing, ref message)
+        if (!blockchain.MinerTestbench.TryMineAnchor(NAME_CASE, () => blockchain.MinerTestbench.Miner.MineBlock(0), out BlockchainBitcoin.TXBitcoin tXLosing, ref message)
           || !blockchain.TryMissAnchor(NAME_CASE, [tXLosing], 0, ref message, anchorWithheld)
           || !blockchain.IsAtHeight($"{NAME_CASE}, slot won by the withheld block", heightTip, ref message))
           return false;
 
-        if (blockchain.ParentFake.GetTX(tXLosing.Hash) != null)
+        if (blockchain.IsAnchorUnconfirmed(tXLosing))
         {
           message = $"{NAME_CASE}: the losing anchor mined into the Bitcoin block is not confirmed.";
           return false;
@@ -528,7 +536,7 @@ internal partial class Testbench
 
         string nameCaseNext = $"{NAME_CASE}, next anchor";
 
-        return blockchain.TryMineAnchor(nameCaseNext, blockchain.MinerBlockchain.MineBlock, out BlockchainBitcoin.TXBitcoin tXNext, ref message)
+        return blockchain.MinerTestbench.TryMineAnchor(nameCaseNext, () => blockchain.MinerTestbench.Miner.MineBlock(0), out BlockchainBitcoin.TXBitcoin tXNext, ref message)
           && blockchain.IsAnchorSpending(nameCaseNext, tXNext, tXLosing.Hash, 1, FEE_ANCHOR, ref message)
           && blockchain.TryInsertAnchoredSynchronized(nameCaseNext, ledger, tXNext, ref message)
           && blockchain.IsRequestingNoBlock(nameCaseNext, ref message);
@@ -596,15 +604,15 @@ internal partial class Testbench
         string nameCaseTaller = $"{nameCaseReplaced}, taller placeholder fork";
         string nameCaseNext = $"{nameCase}, next block as tall as the placeholder fork";
 
-        if (!TryMineAnchor(nameCase, MinerBlockchain.MineBlock, out _, ref message)
+        if (!MinerTestbench.TryMineAnchor(nameCase, () => MinerTestbench.Miner.MineBlock(0), out _, ref message)
           || !TryMissAnchor($"{nameCase}, first withheld slot", [], 1, ref message, anchorWithheldFirst)
           || !TryMissAnchor($"{nameCase}, second withheld slot", [], 1, ref message, anchorWithheldSecond)
           || !IsAtHeight($"{nameCase}, two slots won by withheld blocks", heightTip, ref message)
-          || !TryMineAnchor(nameCaseReplaced, MinerBlockchain.ReplaceAnchorsMissed, out BlockchainBitcoin.TXBitcoin tXReplacement, ref message)
+          || !MinerTestbench.TryMineAnchor(nameCaseReplaced, ReplaceAnchorsMissed, out BlockchainBitcoin.TXBitcoin tXReplacement, ref message)
           || !TryInsertAnchoredSynchronized(nameCaseReplaced, ledger, tXReplacement, ref message)
           || !IsRequestingBlock(nameCaseTaller, anchorWithheldFirst.HashBlockReferenced, ref message)
           || !IsRequestingBlock(nameCaseTaller, anchorWithheldSecond.HashBlockReferenced, ref message)
-          || !TryMineAnchor(nameCaseNext, MinerBlockchain.MineBlock, out BlockchainBitcoin.TXBitcoin tXNext, ref message)
+          || !MinerTestbench.TryMineAnchor(nameCaseNext, () => MinerTestbench.Miner.MineBlock(0), out BlockchainBitcoin.TXBitcoin tXNext, ref message)
           || !TryInsertAnchoredSynchronized(nameCaseNext, ledger, tXNext, ref message))
           return false;
 
@@ -623,7 +631,7 @@ internal partial class Testbench
         if (!TryStartNode(wallet, NAME_CASE, VALUE_FUNDING, out BlockchainMining blockchain, out Ledger ledger, ref message))
           return false;
 
-        blockchain.RunLocked(() => blockchain.StartMining(COUNT_ANCHORS_PER_10_MINUTES_TIMER, FEE_ANCHOR)).Wait();
+        blockchain.RunLocked(() => blockchain.MinerTestbench.Miner.StartMining(BUDGET_TICKING)).Wait();
 
         try
         {
@@ -636,7 +644,7 @@ internal partial class Testbench
         }
         finally
         {
-          blockchain.RunLocked(blockchain.StopMining).Wait();
+          blockchain.RunLocked(blockchain.MinerTestbench.Miner.StopMining).Wait();
         }
       }
 
@@ -645,8 +653,8 @@ internal partial class Testbench
       {
         Console.WriteLine("  15. Blank Window: Foreign winner delays the replacement five seconds.");
 
-        return IsMissReplaced(wallet, "Blank window, ticking timer", COUNT_ANCHORS_PER_10_MINUTES_TIMER, isWinnerForeign: true, ref message)
-          && IsMissReplaced(wallet, "Blank window, replacement timer alone", 1, isWinnerForeign: true, ref message);
+        return IsMissReplaced(wallet, "Blank window, ticking timer", BUDGET_TICKING, isWinnerForeign: true, ref message)
+          && IsMissReplaced(wallet, "Blank window, replacement timer alone", BUDGET_IDLE, isWinnerForeign: true, ref message);
       }
 
       // Counter-tested 2026-11-14 03:43
@@ -654,10 +662,10 @@ internal partial class Testbench
       {
         Console.WriteLine("  16. Own Miss: Replace an own missed anchor at once.");
 
-        return IsMissReplaced(wallet, "Own miss", 1, isWinnerForeign: false, ref message);
+        return IsMissReplaced(wallet, "Own miss", BUDGET_IDLE, isWinnerForeign: false, ref message);
       }
 
-      static bool IsMissReplaced(Wallet wallet, string nameCase, int countAnchorsPer10Minutes, bool isWinnerForeign, ref string message)
+      static bool IsMissReplaced(Wallet wallet, string nameCase, long budget, bool isWinnerForeign, ref string message)
       {
         const int SECONDS_WINDOW_BLANK_CHECKED = 4;
         const int SECONDS_REPLACEMENT_AT_ONCE = 1;
@@ -665,13 +673,13 @@ internal partial class Testbench
         if (!TryStartNode(wallet, nameCase, VALUE_FUNDING, out BlockchainMining blockchain, out _, ref message))
           return false;
 
-        blockchain.RunLocked(() => blockchain.StartMining(countAnchorsPer10Minutes, FEE_ANCHOR)).Wait();
+        blockchain.RunLocked(() => blockchain.MinerTestbench.Miner.StartMining(budget)).Wait();
 
         try
         {
           BlockchainBitcoin.TXBitcoin tXMissed = null;
 
-          if (!blockchain.IsPassedLocked((ref string m) => blockchain.TryMineAnchor(nameCase, blockchain.MinerBlockchain.MineBlock, out tXMissed, ref m), ref message))
+          if (!blockchain.IsPassedLocked((ref string m) => blockchain.MinerTestbench.TryMineAnchor(nameCase, () => blockchain.MinerTestbench.Miner.MineBlock(0), out tXMissed, ref m), ref message))
             return false;
 
           TXOutputTokenAnchor[] anchorsWinner = isWinnerForeign
@@ -695,7 +703,7 @@ internal partial class Testbench
         }
         finally
         {
-          blockchain.RunLocked(blockchain.StopMining).Wait();
+          blockchain.RunLocked(blockchain.MinerTestbench.Miner.StopMining).Wait();
         }
       }
 
@@ -709,13 +717,13 @@ internal partial class Testbench
         if (!TryStartNode(wallet, NAME_CASE, VALUE_FUNDING, out BlockchainMining blockchain, out _, ref message))
           return false;
 
-        blockchain.RunLocked(() => blockchain.ParentFake.IsAnchorFailingOnce = true).Wait();
-        blockchain.RunLocked(() => blockchain.StartMining(COUNT_ANCHORS_PER_10_MINUTES_TIMER, FEE_ANCHOR)).Wait();
+        blockchain.RunLocked(() => blockchain.MinerTestbench.Anchorer.IsAnchorFailingOnce = true).Wait();
+        blockchain.RunLocked(() => blockchain.MinerTestbench.Miner.StartMining(BUDGET_TICKING)).Wait();
 
         try
         {
           if (!SpinWait.SpinUntil(
-            () => !blockchain.RunLocked(() => blockchain.ParentFake.IsAnchorFailingOnce).Result,
+            () => !blockchain.RunLocked(() => blockchain.MinerTestbench.Anchorer.IsAnchorFailingOnce).Result,
             TimeSpan.FromSeconds(SECONDS_TIMEOUT_TIMER)))
           {
             message = $"{NAME_CASE}: no mining round ran within {SECONDS_TIMEOUT_TIMER} seconds.";
@@ -732,7 +740,7 @@ internal partial class Testbench
         }
         finally
         {
-          blockchain.RunLocked(blockchain.StopMining).Wait();
+          blockchain.RunLocked(blockchain.MinerTestbench.Miner.StopMining).Wait();
         }
       }
 
@@ -748,15 +756,16 @@ internal partial class Testbench
 
       static bool IsKeyKept(Wallet wallet, string nameCase, bool isAccountKeyCreated, int countAccountsFilled, ref string message)
       {
-        string pathWallet = Path.GetTempFileName();
+        string nameWallet = Guid.NewGuid().ToString("N");
+        string pathWallet = $"Wallet{nameWallet}/wallet";
 
         try
         {
-          if (!TryStartNodeWalletTemp(wallet, nameCase, pathWallet, isEndingWithLineBreak: true, out BlockchainMining blockchain, out Ledger ledger, ref message)
+          if (!TryStartNodeWalletTemp(wallet, nameCase, nameWallet, isEndingWithLineBreak: true, out BlockchainMining blockchain, out Ledger ledger, ref message)
             || !TryFillSegmentKey(nameCase, blockchain, ledger, wallet, isAccountKeyCreated, countAccountsFilled, canReceiveExpected: true, ref message))
             return false;
 
-          byte[] hash160Key = blockchain.WalletBlockchain.Hash160KeyPublicReceiving;
+          byte[] hash160Key = blockchain.MinerTestbench.Miner.Wallet.Hash160KeyPublicReceiving;
           string contentWallet = File.ReadAllText(pathWallet);
           long valueExpected = GetBlockReward(ledger.GetHeightTip() + 1) + ledger.GetRentNext();
 
@@ -764,7 +773,7 @@ internal partial class Testbench
             || !blockchain.IsBlockMinedCorrect(nameCase, block, [], valueExpected, ref message))
             return false;
 
-          if (blockchain.WalletBlockchain.Hash160KeyPublicReceiving.IsAllBytesEqual(hash160Key) && File.ReadAllText(pathWallet) == contentWallet)
+          if (blockchain.MinerTestbench.Miner.Wallet.Hash160KeyPublicReceiving.IsAllBytesEqual(hash160Key) && File.ReadAllText(pathWallet) == contentWallet)
             return true;
 
           message = $"{nameCase}: the wallet changed its receiving key or its file although CanReceive accepts the key.";
@@ -772,7 +781,7 @@ internal partial class Testbench
         }
         finally
         {
-          File.Delete(pathWallet);
+          Directory.Delete($"Wallet{nameWallet}", recursive: true);
         }
       }
 
@@ -786,17 +795,18 @@ internal partial class Testbench
         if (!TryStartNode(wallet, NAME_CASE, VALUE_FUNDING, out BlockchainMining blockchain, out _, ref message))
           return false;
 
-        BlockchainBitcoin.TXBitcoin tXFundingSecond = blockchain.ParentFake.Fund(VALUE_FUNDING);
+        BlockchainBitcoin.TXBitcoin tXFundingSecond = blockchain.MinerTestbench.Fund(VALUE_FUNDING);
         bool[] isCreatedExpected = [true, true, false];
+        byte[] hashBlockPrevious = RandomNumberGenerator.GetBytes(32);
 
         for (int i = 0; i < isCreatedExpected.Length; i++)
-          if (blockchain.ParentFake.TryCreateTXAnchor(BlockchainParentFake.CreateAnchor(RandomNumberGenerator.GetBytes(32), RandomNumberGenerator.GetBytes(32)), FEE_ANCHOR, out _, out _) != isCreatedExpected[i])
+          if (blockchain.MinerTestbench.Anchorer.TryCreateTXAnchor(BlockchainParentFake.CreateAnchor(RandomNumberGenerator.GetBytes(32), hashBlockPrevious), FEE_ANCHOR, BUDGET_IDLE) != isCreatedExpected[i])
           {
             message = $"{NAME_CASE}: anchor {i + 1} at one Bitcoin height with two funded outputs is {(isCreatedExpected[i] ? "not created" : "created")}.";
             return false;
           }
 
-        List<byte[]> tXIDsSpent = [.. blockchain.ParentFake.GetHashesTXOwnedUnconfirmed().Select(h => ((BlockchainBitcoin.TXBitcoin)blockchain.ParentFake.GetTX(h)).Inputs.Single().TXIDOutput)];
+        List<byte[]> tXIDsSpent = [.. blockchain.MinerTestbench.Anchorer.GetAnchorsUnconfirmed().Select(t => t.Inputs.Single().TXIDOutput)];
 
         if (tXIDsSpent.Count == 2
           && tXIDsSpent.Any(h => h.IsAllBytesEqual(blockchain.TXFunding.Hash))
@@ -818,15 +828,16 @@ internal partial class Testbench
 
       static bool IsKeyChanged(Wallet wallet, string nameCase, bool isEndingWithLineBreak, ref string message)
       {
-        string pathWallet = Path.GetTempFileName();
+        string nameWallet = Guid.NewGuid().ToString("N");
+        string pathWallet = $"Wallet{nameWallet}/wallet";
 
         try
         {
-          if (!TryStartNodeWalletTemp(wallet, nameCase, pathWallet, isEndingWithLineBreak, out BlockchainMining blockchain, out Ledger ledger, ref message)
+          if (!TryStartNodeWalletTemp(wallet, nameCase, nameWallet, isEndingWithLineBreak, out BlockchainMining blockchain, out Ledger ledger, ref message)
             || !TryFillSegmentKey(nameCase, blockchain, ledger, wallet, isAccountKeyCreated: false, COUNT_ACCOUNTS_MAX, canReceiveExpected: false, ref message))
             return false;
 
-          int indexSegmentFull = GetIndexSegment(blockchain.WalletBlockchain.Hash160KeyPublicReceiving);
+          int indexSegmentFull = GetIndexSegment(blockchain.MinerTestbench.Miner.Wallet.Hash160KeyPublicReceiving);
           string contentWalletFormer = File.ReadAllText(pathWallet);
           long valueExpected = GetBlockReward(ledger.GetHeightTip() + 1) + ledger.GetRentNext();
 
@@ -834,7 +845,7 @@ internal partial class Testbench
             || !blockchain.IsBlockMinedCorrect(nameCase, block, [], valueExpected, ref message))
             return false;
 
-          byte[] hash160KeyNew = blockchain.WalletBlockchain.Hash160KeyPublicReceiving;
+          byte[] hash160KeyNew = blockchain.MinerTestbench.Miner.Wallet.Hash160KeyPublicReceiving;
 
           if (GetIndexSegment(hash160KeyNew) == indexSegmentFull)
           {
@@ -857,7 +868,7 @@ internal partial class Testbench
             return false;
           }
 
-          if (new Wallet(pathWallet).Hash160KeyPublicReceiving.IsAllBytesEqual(hash160KeyNew))
+          if (new Wallet(nameWallet).Hash160KeyPublicReceiving.IsAllBytesEqual(hash160KeyNew))
             return true;
 
           message = $"{nameCase}: a Wallet constructed again from the wallet file does not use the new receiving key {hash160KeyNew.ToHexString()}.";
@@ -865,7 +876,7 @@ internal partial class Testbench
         }
         finally
         {
-          File.Delete(pathWallet);
+          Directory.Delete($"Wallet{nameWallet}", recursive: true);
         }
       }
 
@@ -895,7 +906,7 @@ internal partial class Testbench
         string messageAwait = "";
 
         bool isFound = SpinWait.SpinUntil(
-          () => IsPassedLocked((ref string m) => TryMineAnchor(nameCase, () => { }, out tXFound, ref m), ref messageAwait),
+          () => IsPassedLocked((ref string m) => MinerTestbench.TryMineAnchor(nameCase, () => { }, out tXFound, ref m), ref messageAwait),
           TimeSpan.FromSeconds(secondsTimeout));
 
         tXAnchor = tXFound;
@@ -925,17 +936,39 @@ internal partial class Testbench
           && IsSynchronized(ledger, nameCase, block.Header.Height, ref message);
       }
 
-      bool TryMissAnchor(string nameCase, List<BlockchainBitcoin.TXBitcoin> tXs, int countReplaceableExpected, ref string message, params TXOutputTokenAnchor[] anchorsWinner)
+      bool TryMissAnchor(string nameCase, List<BlockchainBitcoin.TXBitcoin> tXs, int countMissedExpected, ref string message, params TXOutputTokenAnchor[] anchorsWinner)
       {
         ParentFake.MineBlock(tXs, anchorsWinner);
 
-        int countReplaceable = ParentFake.CountAnchorsReplaceable(FEE_ANCHOR);
+        int countMissed = MinerTestbench.Anchorer.CountAnchorsMissed(DateTime.MaxValue);
 
-        if (countReplaceable == countReplaceableExpected)
+        if (countMissed == countMissedExpected)
           return true;
 
-        message = $"{nameCase}: CountAnchorsReplaceable returns {countReplaceable} after a Bitcoin block without the anchor, expected {countReplaceableExpected}.";
+        message = $"{nameCase}: CountAnchorsMissed returns {countMissed} after a Bitcoin block without the anchor, expected {countMissedExpected}.";
         return false;
+      }
+
+      void ReplaceAnchorsMissed()
+      {
+        int countAnchorsMissed = MinerTestbench.Anchorer.CountAnchorsMissed(DateTime.MaxValue);
+
+        if (countAnchorsMissed > 0)
+          MinerTestbench.Miner.MineBlock(countAnchorsMissed);
+      }
+
+      bool IsAnchorUnconfirmed(BlockchainBitcoin.TXBitcoin tXAnchor)
+      {
+        return MinerTestbench.Anchorer.GetAnchorsUnconfirmed().Any(t => t.Hash.IsAllBytesEqual(tXAnchor.Hash));
+      }
+
+      void SetFeeAnchor()
+      {
+        RunLocked(() =>
+        {
+          MinerTestbench.Miner.StartMining(BUDGET_IDLE);
+          MinerTestbench.Miner.StopMining();
+        }).Wait();
       }
 
       bool IsAnchorSpending(string nameCase, BlockchainBitcoin.TXBitcoin tXAnchor, byte[] tXIDExpected, int indexExpected, long feeExpected, ref string message)
@@ -1023,9 +1056,9 @@ internal partial class Testbench
           return false;
         }
 
-        if (!outputCoinbase.IDAccount.IsAllBytesEqual(WalletBlockchain.Hash160KeyPublicReceiving))
+        if (!MinerTestbench.Miner.Wallet.IsKeyOwned(outputCoinbase.IDAccount))
         {
-          message = $"{nameCase}: the coinbase pays to {outputCoinbase.IDAccount.ToHexString()}, expected the receiving key {WalletBlockchain.Hash160KeyPublicReceiving.ToHexString()}.";
+          message = $"{nameCase}: the coinbase pays to {outputCoinbase.IDAccount.ToHexString()}, expected a key of the Miner's wallet.";
           return false;
         }
 
@@ -1036,7 +1069,7 @@ internal partial class Testbench
       {
         block = null;
 
-        return TryMineAnchor(nameCase, MinerBlockchain.MineBlock, out BlockchainBitcoin.TXBitcoin tXAnchor, ref message)
+        return MinerTestbench.TryMineAnchor(nameCase, () => MinerTestbench.Miner.MineBlock(0), out BlockchainBitcoin.TXBitcoin tXAnchor, ref message)
           && TryInsertAnchored(nameCase, tXAnchor, out block, ref message);
       }
 
@@ -1080,10 +1113,33 @@ internal partial class Testbench
         CreateWalletFile(NAME_TOKEN);
 
         blockchain = new(CreateLiteDatabase(), new BlockchainParentFake(CreateLiteDatabase()));
+        blockchain.MinerTestbench = new(blockchain);
         blockchain.Load();
-        blockchain.TXFunding = blockchain.ParentFake.Fund(valueFunding);
+        blockchain.TXFunding = blockchain.MinerTestbench.Fund(valueFunding);
 
-        return blockchain.TryDeliverBlocksLedgerNew(nameCase, ledger, ref message);
+        return blockchain.TryConnectPeerBitcoin(nameCase, ref message)
+          && blockchain.TryDeliverBlocksLedgerNew(nameCase, ledger, ref message);
+      }
+
+      bool TryConnectPeerBitcoin(string nameCase, ref string message)
+      {
+        NetworkBitcoin network = MinerTestbench.NetworkBitcoin;
+
+        network.ConfigurationNetwork.SeedAddresses = [];
+        network.ConfigurationNetwork.CountMaxInboundConnections = 1;
+        network.Start();
+
+        SocketFake socketPeer = MinerTestbench.Communication.ConnectInbound(IP_PEER_BITCOIN);
+        byte[] payloadVersion = [.. BitConverter.GetBytes(PROTOCOL_VERSION_PEER), .. BitConverter.GetBytes(Network.Configuration.NODE_NETWORK)];
+
+        socketPeer.SendMessage(COMMAND_VERSION, payloadVersion.Length, payloadVersion).Wait();
+        socketPeer.SendMessage(COMMAND_VERACK, 0, []).Wait();
+
+        if (SpinWait.SpinUntil(network.IsPeerConnected, TimeSpan.FromSeconds(SECONDS_TIMEOUT_RECEIVE)))
+          return true;
+
+        message = $"{nameCase}: the fake Bitcoin peer did not connect within {SECONDS_TIMEOUT_RECEIVE} seconds.";
+        return false;
       }
 
       bool TryDeliverBlocksLedgerNew(string nameCase, Ledger ledger, ref string message)
@@ -1117,35 +1173,38 @@ internal partial class Testbench
         });
       }
 
-      static void WriteWalletFileTemp(string pathWallet, Wallet walletLedger, bool isEndingWithLineBreak)
+      static void WriteWalletFileTemp(string nameWallet, Wallet walletLedger, bool isEndingWithLineBreak)
       {
+        string pathWallet = $"Wallet{nameWallet}/wallet";
         int[] indicesSegmentLedger = [1000, 1001, GetIndexSegment(walletLedger.Hash160KeyPublicReceiving)];
         int indexSegment;
+
+        Directory.CreateDirectory($"Wallet{nameWallet}");
 
         do
         {
           string keyPrivate = Crypto.GenerateKeyPrivate();
           File.WriteAllText(pathWallet, isEndingWithLineBreak ? keyPrivate + Environment.NewLine : keyPrivate);
-          indexSegment = GetIndexSegment(new Wallet(pathWallet).Hash160KeyPublicReceiving);
+          indexSegment = GetIndexSegment(new Wallet(nameWallet).Hash160KeyPublicReceiving);
         }
         while (indexSegment < INDEX_SEGMENT_MIN_WALLET_TEMP || indicesSegmentLedger.Contains(indexSegment));
       }
 
-      static bool TryStartNodeWalletTemp(Wallet wallet, string nameCase, string pathWallet, bool isEndingWithLineBreak, out BlockchainMining blockchain, out Ledger ledger, ref string message)
+      static bool TryStartNodeWalletTemp(Wallet wallet, string nameCase, string nameWallet, bool isEndingWithLineBreak, out BlockchainMining blockchain, out Ledger ledger, ref string message)
       {
-        WriteWalletFileTemp(pathWallet, wallet, isEndingWithLineBreak);
+        WriteWalletFileTemp(nameWallet, wallet, isEndingWithLineBreak);
 
         if (!TryStartNode(wallet, nameCase, VALUE_FUNDING, out blockchain, out ledger, ref message))
           return false;
 
-        blockchain.WalletBlockchain = new Wallet(pathWallet);
+        blockchain.MinerTestbench.Miner.Wallet = new Wallet(nameWallet);
 
         return true;
       }
 
       static bool TryFillSegmentKey(string nameCase, BlockchainMining blockchain, Ledger ledger, Wallet wallet, bool isAccountKeyCreated, int countAccountsFilled, bool canReceiveExpected, ref string message)
       {
-        byte[] hash160Key = blockchain.WalletBlockchain.Hash160KeyPublicReceiving;
+        byte[] hash160Key = blockchain.MinerTestbench.Miner.Wallet.Hash160KeyPublicReceiving;
 
         if (isAccountKeyCreated
           && !ledger.TryInsertBlock($"{nameCase}, coinbase creating the account of the receiving key", [ledger.CreateCoinbase(wallet, hash160Key, 0)], isValidExpected: true, null, ref message))
