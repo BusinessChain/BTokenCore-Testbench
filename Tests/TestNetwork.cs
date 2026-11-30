@@ -15,8 +15,6 @@ internal partial class Testbench
 {
   class TestNetwork : Test_Testbench
   {
-    const string COMMAND_VERSION = "version";
-    const string COMMAND_VERACK = "verack";
     const string COMMAND_GETADDR = "getaddr";
     const string COMMAND_ADDR = "addr";
     const string COMMAND_PING = "ping";
@@ -35,7 +33,6 @@ internal partial class Testbench
     const string COMMAND_TX = "tx";
     const Network.Inventory.InventoryType MSG_TX = Network.Inventory.InventoryType.MSG_TX;
     const int HEIGHT_TIP_WINDOW = 2060;
-    const uint PROTOCOL_VERSION = 1;
     const int LENGTH_ADDRESS = 30;
     const int OFFSET_IP_ADDRESS = 12;
     const string IP_PEER = "10.0.0.2";
@@ -283,7 +280,7 @@ internal partial class Testbench
         if (!TryHandshakeTwoPeers(NAME_CASE, network, socketPeer, socketOther, ref message))
           return false;
 
-        blockchain.RunLocked(() => blockchain.SubmitTX(spend.TXRaw)).Wait();
+        blockchain.RunLocked(() => network.SendTX(spend.TXRaw)).Wait();
 
         foreach (SocketFake socket in new[] { socketPeer, socketOther })
           if (!IsTXAnnounced($"{NAME_CASE}, spend submitted", socket, spend.Hash, ref message))
@@ -371,11 +368,16 @@ internal partial class Testbench
       CommunicationFake communicationFollower = new();
       communicationFollower.LinkOutbound(communicationMiner, IP_FOLLOWER);
 
-      networkMiner = BlockchainNetwork.StartNode(
+      NetworkTestbench networkRelaying = BlockchainNetwork.StartNode(
         communicationMiner,
-        prepare: b => b.AnchorAndDeliver(blocks),
-        prepareParent: p => p.Fund(BlockchainNetwork.VALUE_FUNDING));
+        prepare: b =>
+        {
+          b.AnchorAndDeliver(blocks);
+          b.MinerTestbench = new(b);
+          b.MinerTestbench.Fund(BlockchainNetwork.VALUE_FUNDING);
+        });
 
+      networkMiner = networkRelaying;
       networkFollower = BlockchainNetwork.StartNode(
         communicationFollower,
         prepareParent: p =>
@@ -389,10 +391,11 @@ internal partial class Testbench
       int heightTip = blocks[^1].Header.Height;
 
       if (!IsAtHeight($"{nameCase}, follower synchronized", networkFollower, heightTip, ref message)
-        || !blockchainFollower.IsAccountsSynchronized($"{nameCase}, follower synchronized", SECONDS_TIMEOUT_REQUEST, ref message))
+        || !blockchainFollower.IsAccountsSynchronized($"{nameCase}, follower synchronized", SECONDS_TIMEOUT_REQUEST, ref message)
+        || !blockchainMiner.MinerTestbench.TryConnectPeerBitcoin(nameCase, ref message))
         return false;
 
-      blockchainMiner.RunLocked(() => blockchainMiner.SubmitTX(spendRelayed.TXRaw)).Wait();
+      blockchainMiner.RunLocked(() => networkRelaying.SendTX(spendRelayed.TXRaw)).Wait();
 
       if (!SpinWait.SpinUntil(
         () => blockchainFollower.RunLocked(() => blockchainFollower.GetTX(spendRelayed.Hash)).Result != null,
@@ -402,7 +405,7 @@ internal partial class Testbench
         return false;
       }
 
-      blockchainMiner.RunLocked(blockchainMiner.SetFeeAnchor).Wait();
+      blockchainMiner.MinerTestbench.SetFeeAnchor();
 
       TXOutputTokenAnchor anchorWithheld = BlockchainParentFake.CreateAnchor(RandomNumberGenerator.GetBytes(32), blocks[^1].Header.Hash);
 
@@ -459,7 +462,7 @@ internal partial class Testbench
         || !((BlockchainNetwork)networkFresh.Blockchain).IsAccountsSynchronized(NAME_CASE, SECONDS_TIMEOUT_SYNC, ref message))
         return false;
 
-      networkServing.Blockchain.RunLocked(() => ((BlockchainBToken)networkServing.Blockchain).SubmitTX(spend.TXRaw)).Wait();
+      networkServing.Blockchain.RunLocked(() => networkServing.SendTX(spend.TXRaw)).Wait();
 
       if (SpinWait.SpinUntil(
         () => networkFresh.Blockchain.RunLocked(() => networkFresh.Blockchain.GetTX(spend.Hash)).Result != null,
@@ -1152,7 +1155,7 @@ internal partial class Testbench
         if (!TryHandshakeTwoPeers(NAME_CASE, network, socketPeer, socketOther, ref message))
           return false;
 
-        network.Blockchain.RunLocked(() => ((BlockchainBToken)network.Blockchain).SubmitTX(spend.TXRaw)).Wait();
+        network.Blockchain.RunLocked(() => network.SendTX(spend.TXRaw)).Wait();
 
         foreach (SocketFake socket in new[] { socketPeer, socketOther })
           if (!IsTXAnnounced(NAME_CASE, socket, spend.Hash, ref message))
@@ -2442,19 +2445,6 @@ internal partial class Testbench
         && socketPeer.TryReceive(nameCase, COMMAND_GETADDR, out _, ref message);
     }
 
-    static bool TryHandshakeInbound(string nameCase, SocketFake socketPeer, ref string message)
-    {
-      SendVersion(socketPeer, Network.Configuration.NODE_NETWORK);
-
-      if (!socketPeer.TryReceive(nameCase, COMMAND_VERACK, out _, ref message)
-        || !socketPeer.TryReceive(nameCase, COMMAND_VERSION, out _, ref message))
-        return false;
-
-      socketPeer.SendMessage(COMMAND_VERACK, 0, []).Wait();
-
-      return true;
-    }
-
     static void SendAddr(SocketFake socketPeer, List<(string iP, int port)> addresses)
     {
       byte[] payload = [
@@ -2521,13 +2511,6 @@ internal partial class Testbench
       {
         socketReader.Dispose();
       }
-    }
-
-    static void SendVersion(SocketFake socketPeer, ulong networkServices)
-    {
-      byte[] payload = [.. BitConverter.GetBytes(PROTOCOL_VERSION), .. BitConverter.GetBytes(networkServices)];
-
-      socketPeer.SendMessage(COMMAND_VERSION, payload.Length, payload).Wait();
     }
 
     class NetworkBitcoinTestbench : NetworkBitcoin
@@ -2599,6 +2582,8 @@ internal partial class Testbench
     {
       const string NAME_TOKEN = "TestNetwork";
 
+      internal MinerTestbench MinerTestbench;
+
       BlockchainNetwork(LiteDatabase liteDatabase, BlockchainParentFake blockchainParent)
         : base(NAME_TOKEN, liteDatabase, blockchainParent)
       { }
@@ -2607,9 +2592,9 @@ internal partial class Testbench
       {
         string messageMining = message;
         BlockchainBitcoin.TXBitcoin tXMined = null;
-        Action mine = isReplacingAnchorsMissed ? MinerBlockchain.ReplaceAnchorsMissed : MinerBlockchain.MineBlock;
+        Action mine = isReplacingAnchorsMissed ? MinerTestbench.ReplaceAnchorsMissed : () => MinerTestbench.Miner.MineBlock(0);
 
-        bool isMined = RunLocked(() => TryMineAnchor(nameCase, mine, out tXMined, ref messageMining)).Result;
+        bool isMined = RunLocked(() => MinerTestbench.TryMineAnchor(nameCase, mine, out tXMined, ref messageMining)).Result;
 
         tXAnchor = tXMined;
         message = messageMining;

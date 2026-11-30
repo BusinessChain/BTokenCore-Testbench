@@ -23,7 +23,11 @@ internal partial class Testbench
         internal bool IsAnchorFailingOnce;
 
         internal AnchorerParentFake(BlockchainParentFake blockchain, NetworkBitcoin network)
-          : base(blockchain, network, blockchain.LiteDatabase)
+          : this(blockchain, network, blockchain.LiteDatabase)
+        { }
+
+        internal AnchorerParentFake(BlockchainBitcoin blockchain, NetworkBitcoin network, LiteDatabase liteDatabase)
+          : base(blockchain, network, liteDatabase)
         { }
 
         internal override bool TryCreateTXAnchor(TXOutputTokenAnchor tokenAnchor, long feeAnchor, long budget)

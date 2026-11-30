@@ -163,5 +163,29 @@ internal partial class Testbench
         return socketNode;
       }
     }
+
+    protected const string COMMAND_VERSION = "version";
+    protected const string COMMAND_VERACK = "verack";
+    protected const uint PROTOCOL_VERSION = 1;
+
+    protected static void SendVersion(SocketFake socketPeer, ulong networkServices)
+    {
+      byte[] payload = [.. BitConverter.GetBytes(PROTOCOL_VERSION), .. BitConverter.GetBytes(networkServices)];
+
+      socketPeer.SendMessage(COMMAND_VERSION, payload.Length, payload).Wait();
+    }
+
+    protected static bool TryHandshakeInbound(string nameCase, SocketFake socketPeer, ref string message)
+    {
+      SendVersion(socketPeer, Network.Configuration.NODE_NETWORK);
+
+      if (!socketPeer.TryReceive(nameCase, COMMAND_VERACK, out _, ref message)
+        || !socketPeer.TryReceive(nameCase, COMMAND_VERSION, out _, ref message))
+        return false;
+
+      socketPeer.SendMessage(COMMAND_VERACK, 0, []).Wait();
+
+      return true;
+    }
   }
 }

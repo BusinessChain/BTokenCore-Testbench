@@ -39,7 +39,7 @@ internal partial class Testbench
       const string NAME_TOKEN = "TestAnchoring";
       const string NAME_TOKEN_CHILD = "TestAnchoringChild";
       const string NAME_ID_TOKEN_CHILD = "CHD";
-      static readonly byte[] ID_TOKEN_CHILD = new ParserBToken(NAME_ID_TOKEN_CHILD).IDToken;
+      static readonly byte[] ID_TOKEN_CHILD = new BlockchainBToken.ParserBToken(NAME_ID_TOKEN_CHILD).IDToken;
       const int COUNT_MAX_BLOCKS_STORED = COUNT_SEGMENTS + BITCOIN_REORG_MARGIN;
 
       BlockchainAnchoring(LiteDatabase liteDatabase, BlockchainParentFake blockchainParent)

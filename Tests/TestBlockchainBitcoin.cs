@@ -2,8 +2,6 @@
 
 using BTokenCore;
 
-using LiteDB;
-
 
 namespace BTokenCore_Testbench;
 
@@ -154,12 +152,19 @@ internal partial class Testbench
       {
         Header header = new BlockchainBitcoin.HeaderBitcoin(block.Header.Hash, 0, block.Header.HashPrevious, null, 0, 0, 0) { Height = block.Header.Height };
 
-        return TryParseBlockStored(header, CreateDocumentBlockCompact(block.Header, ParserToken.EnumerateAnchorsEligible(block.TXs, block.Header.Height)), out Block blockReloaded) ? blockReloaded : null;
+        return TryParseBlockStored(header, CreateDocumentBlockCompact(block.Header, ParserToken.EnumerateAnchorsEligible(block.TXs, block.Header.Height), []), out Block blockReloaded) ? blockReloaded : null;
       }
     }
 
     class BlockchainBitcoinEasy : BlockchainBitcoinStore
     {
+      internal BlockchainParentFake.AnchorerParentFake Anchorer;
+
+      internal BlockchainBitcoinEasy()
+      {
+        Anchorer = new(this, new NetworkBitcoin(this, new CommunicationFake()), LiteDatabase);
+      }
+
       protected override Header CreateHeaderRoot()
       {
         return CreateHeaderRootEasy();
@@ -167,7 +172,7 @@ internal partial class Testbench
 
       internal int GetHeightSpentOutputOwned(byte[] tXID, int index)
       {
-        if (OutputsOwnedStored.FindById(TXOutputOwned.CreateID(tXID, index)) is not TXOutputOwned output)
+        if (Anchorer.OutputsOwnedStored.FindById(AnchorerBitcoin.TXOutputOwned.CreateID(tXID, index)) is not AnchorerBitcoin.TXOutputOwned output)
           return HEIGHT_ABSENT;
 
         return output.HeightSpent;
@@ -175,10 +180,12 @@ internal partial class Testbench
 
       internal int GetHeightConfirmedTXOwned(byte[] hash)
       {
-        if (TXsOwnedStored.FindById(hash) is not BsonDocument documentTXOwned)
+        string hashAnchor = hash.ToHexString();
+
+        if (((List<Dictionary<string, object>>)Anchorer.GetSnapshotState()["anchors"]).Find(a => (string)a["hash"] == hashAnchor) is not Dictionary<string, object> snapshotAnchor)
           return HEIGHT_ABSENT;
 
-        return documentTXOwned[NAME_FIELD_HEIGHT_CONFIRMED].AsInt32;
+        return (int)snapshotAnchor["heightConfirmed"];
       }
     }
 
@@ -321,7 +328,7 @@ internal partial class Testbench
       });
 
       tX.TXOutputs.AddRange(tXOutputs);
-      tX.Serialize(Testbench.Wallet, Testbench.Wallet.Hash160KeyPublicReceiving);
+      tX.Serialize(Testbench.Wallet, Testbench.Wallet.GetHash160sKey());
 
       return tX;
     }
@@ -334,19 +341,19 @@ internal partial class Testbench
       CreateWalletFile(BlockchainBitcoin.NAME_TOKEN);
       BlockchainBitcoinEasy blockchain = new();
 
-      BlockchainBitcoin.TXBitcoin tXPayingWallet = CreateTXBitcoin(0, new TXOutputP2PKH(VALUE_OUTPUT_WALLET, blockchain.WalletBlockchain.Hash160KeyPublicReceiving));
+      BlockchainBitcoin.TXBitcoin tXPayingWallet = CreateTXBitcoin(0, new TXOutputP2PKH(VALUE_OUTPUT_WALLET, blockchain.Anchorer.Wallet.Hash160KeyPublicReceiving));
 
       Block blockFirst = CreateBlockBitcoin(CreateHeaderRootEasy().Hash, 1, CreateTXBitcoin(0, CreateTXOutputP2PKH()));
       Block blockPaying = CreateBlockBitcoin(blockFirst.Header.Hash, 2, CreateTXBitcoin(0, CreateTXOutputP2PKH()), tXPayingWallet);
 
       if (!TryDeliverBlocks(blockchain, [blockFirst, blockPaying], ref message)
-        || !TryCreateAnchorOwned(blockchain, out TX tXAnchorSpending, ref message))
+        || !TryCreateAnchorOwned(blockchain.Anchorer, out TX tXAnchorSpending, ref message))
         return false;
 
       Block blockSpending = CreateBlockBitcoin(blockPaying.Header.Hash, 3, CreateTXBitcoin(0, CreateTXOutputP2PKH()), tXAnchorSpending);
 
       if (!TryDeliverBlocks(blockchain, [blockSpending], ref message)
-        || !TryCreateAnchorOwned(blockchain, out TX tXAnchorSpendingChange, ref message))
+        || !TryCreateAnchorOwned(blockchain.Anchorer, out TX tXAnchorSpendingChange, ref message))
         return false;
 
       int heightSpending = HEIGHT_ROOT + 3;
@@ -404,25 +411,25 @@ internal partial class Testbench
       return blocks;
     }
 
-    static bool TryCreateAnchorOwned(BlockchainBitcoin blockchain, out TX tXAnchor, ref string message)
+    static bool TryCreateAnchorOwned(BlockchainParentFake.AnchorerParentFake anchorer, out TX tXAnchor, ref string message)
     {
       tXAnchor = null;
 
-      if (!blockchain.TryCreateTXAnchor(CreateTXOutputTokenAnchor(ID_TOKEN, 1), FEE_ANCHOR, out _, out _))
+      if (!anchorer.TryCreateTXAnchor(CreateTXOutputTokenAnchor(ID_TOKEN, 1), FEE_ANCHOR, MinerTestbench.BUDGET_IDLE))
       {
         message = "Own anchor: TryCreateTXAnchor found no wallet output to spend.";
         return false;
       }
 
-      List<byte[]> hashesTXOwned = blockchain.GetHashesTXOwnedUnconfirmed();
+      List<BlockchainBitcoin.TXBitcoin> anchorsUnconfirmed = anchorer.GetAnchorsUnconfirmed();
 
-      if (hashesTXOwned.Count != 1)
+      if (anchorsUnconfirmed.Count != 1)
       {
-        message = $"Own anchor: {hashesTXOwned.Count} unconfirmed own TXs at the Bitcoin tip, expected 1.";
+        message = $"Own anchor: {anchorsUnconfirmed.Count} unconfirmed anchors at the Bitcoin tip, expected 1.";
         return false;
       }
 
-      tXAnchor = blockchain.GetTX(hashesTXOwned[0]);
+      tXAnchor = anchorsUnconfirmed[0];
 
       return true;
     }

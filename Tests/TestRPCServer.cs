@@ -42,13 +42,12 @@ internal partial class Testbench
         int portRPC = GetPortFree();
 
         Node node = new(new CommunicationFake());
-        node.Start().GetAwaiter().GetResult();
-        new RPCServer(node, portRPC).Start();
+        node.Start(portRPC);
 
         URLRPC = $"http://127.0.0.1:{portRPC}/";
 
         return Test_Methods(ref message)
-          && Test_SubmitTXBTokenSigned(node, ref message)
+          && Test_SubmitTXBTokenSigned(new Node.RPCServer(node, portRPC), ref message)
           && Test_Errors(ref message);
       }
       finally
@@ -77,7 +76,7 @@ internal partial class Testbench
         && IsResult("stopMining", 2, Call("""{"jsonrpc":"2.0","id":2,"method":"stopMining"}"""), ref message);
     }
 
-    bool Test_SubmitTXBTokenSigned(Node node, ref string message)
+    bool Test_SubmitTXBTokenSigned(Node.RPCServer rPCServer, ref string message)
     {
       Console.WriteLine("  2. RPC Submit: submitTXBTokenSigned returns Node's error for an invalid TX.");
 
@@ -85,7 +84,7 @@ internal partial class Testbench
 
       try
       {
-        node.SubmitTXBTokenSigned(Convert.FromHexString(TX_RAW_INVALID), []).GetAwaiter().GetResult();
+        rPCServer.SubmitTXBTokenSigned(Convert.FromHexString(TX_RAW_INVALID), []).GetAwaiter().GetResult();
         message = "submitTXBTokenSigned: Node accepted the invalid TX.";
         return false;
       }
