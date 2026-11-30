@@ -102,7 +102,7 @@ def callForkChoice (request : List UInt8) : Except String ByteArray := do
   let events ← require "Request holds an invalid event." (parseEvents countEvents rest)
   let headerRoot : HeaderAnchored :=
     { hash := hashRoot
-      hashPrevious := (List.replicate LENGTH_HASH256 (0 : UInt8)).toByteArray
+      hashPrevious := none
       height := 0
       hashBlockBitcoin := ByteArray.empty }
   let accept := fun (accounts : List Account) (header : HeaderAnchored) (bytesBlock : ByteArray) =>

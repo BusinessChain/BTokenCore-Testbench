@@ -21,7 +21,7 @@ def drawAnchorsWinner (sha256 : ByteArray → ByteArray) (hashBlockBitcoin : Byt
 
 structure HeaderAnchored where
   hash : ByteArray
-  hashPrevious : ByteArray
+  hashPrevious : Option ByteArray
   height : Nat
   hashBlockBitcoin : ByteArray
 
@@ -50,13 +50,16 @@ def findHeader (node : NodeForkChoice β σ) (hash : ByteArray) : Option HeaderA
 def findBlock (node : NodeForkChoice β σ) (header : HeaderAnchored) : Option β :=
   (node.blocks.find? fun (entry : ByteArray × β) => bytesEqual entry.1 header.hash).map Prod.snd
 
+def findPrevious (node : NodeForkChoice β σ) (header : HeaderAnchored) : Option HeaderAnchored :=
+  header.hashPrevious.bind node.findHeader
+
 def getAncestors (node : NodeForkChoice β σ) (header : HeaderAnchored) : List HeaderAnchored :=
   walk (node.headers.length + 1) header []
 where
   walk : Nat → HeaderAnchored → List HeaderAnchored → List HeaderAnchored
     | 0, _, ancestors => ancestors
     | fuel + 1, current, ancestors =>
-      match node.findHeader current.hashPrevious with
+      match node.findPrevious current with
       | some previous => walk fuel previous (current :: ancestors)
       | none => current :: ancestors
 
@@ -85,7 +88,7 @@ where
     | 0, _, headers => headers
     | fuel + 1, hashesRemoved, headers =>
       let isRemoved := fun (candidate : HeaderAnchored) =>
-        hashesRemoved.any fun (hash : ByteArray) => bytesEqual hash candidate.hash || bytesEqual hash candidate.hashPrevious
+        hashesRemoved.any fun (hash : ByteArray) => bytesEqual hash candidate.hash || candidate.hashPrevious.any (bytesEqual hash)
       if headers.any isRemoved then
         collect fuel (hashesRemoved ++ (headers.filter isRemoved).map HeaderAnchored.hash) (headers.filter fun (candidate : HeaderAnchored) => !isRemoved candidate)
       else
@@ -126,7 +129,7 @@ def dropForksDeep (node : NodeForkChoice β σ) : NodeForkChoice β σ :=
   let heightOldest := node.getHeightBlockStoredOldest
   let rootsForkDeep := node.headers.filter fun (header : HeaderAnchored) =>
     !node.isAncestorOfTip header &&
-      match node.findHeader header.hashPrevious with
+      match node.findPrevious header with
       | some previous => node.isAncestorOfTip previous && previous.height < heightOldest
       | none => false
   rootsForkDeep.foldl cutOff node
@@ -165,7 +168,7 @@ def insertHeaderPlaceholder (node : NodeForkChoice β σ) (hashBlockBitcoin : By
       { node with
         headers := node.headers ++ [{
           hash := anchor.hashBlockReferenced
-          hashPrevious := anchor.hashBlockPreviousReferenced
+          hashPrevious := some anchor.hashBlockPreviousReferenced
           height := previous.height + 1
           hashBlockBitcoin := hashBlockBitcoin }] }
     else
@@ -196,7 +199,7 @@ def handle (node : NodeForkChoice β σ) (sha256 : ByteArray → ByteArray) (iDT
       (fun (current : NodeForkChoice β σ) (header : HeaderAnchored) =>
         let current :=
           if current.isAncestorOfTip header then
-            match current.findHeader header.hashPrevious with
+            match current.findPrevious header with
             | some previous => { current with tip := previous }
             | none => current
           else
