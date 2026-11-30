@@ -81,20 +81,7 @@ internal partial class Testbench
 
     static byte[] SerializeAccounts(LiteDatabase liteDatabase)
     {
-      List<byte> bytes = [];
-      int countAccounts = 0;
-
-      foreach (BlockchainBToken.Account account in liteDatabase.GetCollection<BlockchainBToken.Account>(NAME_COLLECTION_ACCOUNTS).Query().OrderBy(Blockchain.NAME_FIELD_ID).ToEnumerable())
-      {
-        bytes.AddRange(account.ID);
-        bytes.AddRange(BitConverter.GetBytes(account.HeightAccountCreated));
-        bytes.AddRange(BitConverter.GetBytes(account.Nonce));
-        bytes.AddRange(BitConverter.GetBytes(account.Balance));
-
-        countAccounts += 1;
-      }
-
-      return [.. VarInt.GetBytes(countAccounts), .. bytes];
+      return LeanModel.SerializeAccounts(liteDatabase.GetCollection<BlockchainBToken.Account>(NAME_COLLECTION_ACCOUNTS).Query().OrderBy(Blockchain.NAME_FIELD_ID).ToEnumerable());
     }
 
     static bool IsOutcomeEqual(string nameCase, Action runCSharp, byte[] responseLean, Func<byte[]> serializeResultCSharp, out bool isAccepted, ref string message)
@@ -419,7 +406,7 @@ internal partial class Testbench
                 if (!SHA256.HashData(segment).IsAllBytesEqual(((BlockchainBToken.HeaderBToken)block.Header).HashAccounts))
                   throw new ProtocolException($"Segment for block at height {block.Header.Height} does not match its HashAccounts.");
 
-                if (!DatabaseAccounts.IsSegmentValid(segment, block.Header.Height % COUNT_SEGMENTS))
+                if (!LeanModel.IsSegmentValid(segment, block.Header.Height % COUNT_SEGMENTS))
                   throw new ProtocolException($"Segment committed by block at height {block.Header.Height} is invalid.");
               }
 

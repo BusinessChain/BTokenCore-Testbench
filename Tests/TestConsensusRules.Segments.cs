@@ -94,7 +94,7 @@ internal partial class Testbench
 
         try
         {
-          isValid = DatabaseAccounts.IsSegmentValid(segment, INDEX_SEGMENT);
+          isValid = LeanModel.IsSegmentValid(segment, INDEX_SEGMENT);
         }
         catch (Exception exception)
         {
