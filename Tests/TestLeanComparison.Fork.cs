@@ -40,7 +40,7 @@ internal partial class Testbench
 
       internal static bool TestForkComparison(Wallet wallet, ref string message)
       {
-        Console.WriteLine("  4. Fork Comparison: Compare fork choice with Lean on random anchor sequences.");
+        Console.WriteLine("  5. Fork Comparison: Compare fork choice with Lean on random anchor sequences.");
 
         CreateWalletFile(BlockchainBitcoin.NAME_TOKEN);
         CreateWalletFile(NAME_TOKEN);

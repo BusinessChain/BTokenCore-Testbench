@@ -18,7 +18,13 @@ internal partial class Testbench
     const uint FUNCTION_INSERT_BLOCK = 2;
     const uint FUNCTION_INSTALL = 3;
     const uint FUNCTION_FORK_CHOICE = 4;
+    const uint FUNCTION_ECHO = 7;
+    const uint FUNCTION_SHA256 = 8;
     const string NAME_COLLECTION_ACCOUNTS = "accounts";
+    const int SEED_BRIDGE = 5;
+    const int EXPONENT_SIZE_MAX = 23;
+    const int COUNT_SIZES_RANDOM = 100;
+    const int SIZE_RANDOM_MAX = 1 << 16;
 
 
     internal TestLeanComparison(Testbench testbench)
@@ -29,10 +35,48 @@ internal partial class Testbench
     {
       message = "";
 
-      return BlockchainComparison.TestBlockComparison(ref message)
+      return TestBridgeComparison(ref message)
+        && BlockchainComparison.TestBlockComparison(ref message)
         && BlockchainComparison.TestInsertionComparison(ref message)
         && BlockchainComparison.TestInstallComparison(ref message)
         && BlockchainForkComparison.TestForkComparison(Testbench.Wallet, ref message);
+    }
+
+    static bool TestBridgeComparison(ref string message)
+    {
+      Console.WriteLine("  1. Bridge Comparison: Send requests of random sizes through Lean's echo and SHA256 functions.");
+
+      Random random = new(SEED_BRIDGE);
+      List<int> sizes = [0];
+
+      for (int exponent = 1; exponent <= EXPONENT_SIZE_MAX; exponent++)
+        sizes.AddRange([(1 << exponent) - 1, 1 << exponent, (1 << exponent) + 1]);
+
+      for (int i = 0; i < COUNT_SIZES_RANDOM; i++)
+        sizes.Add(random.Next(SIZE_RANDOM_MAX));
+
+      foreach (int size in sizes)
+      {
+        byte[] request = new byte[size];
+        random.NextBytes(request);
+
+        if (!IsResponseBridgeEqual(FUNCTION_ECHO, request, request, ref message)
+          || !IsResponseBridgeEqual(FUNCTION_SHA256, request, SHA256.HashData(request), ref message))
+          return false;
+      }
+
+      return true;
+    }
+
+    static bool IsResponseBridgeEqual(uint function, byte[] request, byte[] payloadExpected, ref string message)
+    {
+      byte[] response = LeanModel.Call(function, request);
+
+      if (response.Length > 0 && response[0] == 0 && response.AsSpan(1).SequenceEqual(payloadExpected))
+        return true;
+
+      message = $"Bridge comparison, seed {SEED_BRIDGE}, function {function}, request of {request.Length} bytes: Lean answered {response.Length} bytes instead of status byte 0 followed by the expected {payloadExpected.Length} bytes.";
+      return false;
     }
 
     static byte[] SerializeAccounts(LiteDatabase liteDatabase)
@@ -126,21 +170,21 @@ internal partial class Testbench
 
       internal static bool TestBlockComparison(ref string message)
       {
-        Console.WriteLine("  1. Block Comparison: Compare ParseBlock with Lean VerifyBlock on random blocks.");
+        Console.WriteLine("  2. Block Comparison: Compare ParseBlock with Lean VerifyBlock on random blocks.");
 
         return new LedgerRandom(SEED_BLOCKS).TryCompareBlocks("Block comparison", isInsertionCompared: false, ref message);
       }
 
       internal static bool TestInsertionComparison(ref string message)
       {
-        Console.WriteLine("  2. Insertion Comparison: Compare InsertBlock with Lean InsertBlock on random block sequences.");
+        Console.WriteLine("  3. Insertion Comparison: Compare InsertBlock with Lean InsertBlock on random block sequences.");
 
         return new LedgerRandom(SEED_INSERTION).TryCompareBlocks("Insertion comparison", isInsertionCompared: true, ref message);
       }
 
       internal static bool TestInstallComparison(ref string message)
       {
-        Console.WriteLine("  3. Install Comparison: Compare Install with Lean Install on served and mutated sweeps.");
+        Console.WriteLine("  4. Install Comparison: Compare Install with Lean Install on served and mutated sweeps.");
 
         LedgerRandom ledgerServing = new(SEED_INSTALL);
 
