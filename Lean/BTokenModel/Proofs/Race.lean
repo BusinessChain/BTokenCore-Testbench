@@ -95,6 +95,9 @@ noncomputable def leadStartForged : Int :=
   (heightTallest (S.node 0).headers fun (x : HeaderAnchored) => ¬IsHonest S.hashesHonest (S.node 0) x : Nat) -
     (S.heightHonestStart : Int) + 6
 
+noncomputable def leadStartStall : Int :=
+  (heightTallest (S.node 0).headers fun (_ : HeaderAnchored) => True : Nat) - (S.heightHonestStart : Int) + 6
+
 end RaceSetting
 
 theorem lineage_positions {r : HeaderAnchored} {n : NodeForkChoice β σ} (ht : Tree r n) (hRootHeight : r.height = 0) :
