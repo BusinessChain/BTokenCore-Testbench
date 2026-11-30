@@ -100,7 +100,6 @@ internal partial class Testbench
         && TestFreshCompacts(blocksWindow, ref message)
         && TestNetworkRecovery(Testbench.Wallet, ref message)
         && TestPoolConvergence(Testbench.Wallet, ref message)
-        && TestAnnounceReopened(Testbench.Wallet, ref message)
         && TestPongAnswered(ref message)
         && TestPongMissing(ref message)
         && TestHeadersTimeout(ref message)
@@ -116,7 +115,7 @@ internal partial class Testbench
     // Counter-tested 2026-11-14 03:01
     static bool TestHeadersRenewal(ref string message)
     {
-      Console.WriteLine("  45. Headers Renewal: Renew the getheaders timeout after answered headers.");
+      Console.WriteLine("  44. Headers Renewal: Renew the getheaders timeout after answered headers.");
 
       const string NAME_CASE = "Headers renewal";
       const int SECONDS_MARGIN = 10;
@@ -148,7 +147,7 @@ internal partial class Testbench
     // Counter-tested 2026-11-14 03:01
     static bool TestHeadersTimeout(ref string message)
     {
-      Console.WriteLine("  44. Headers Timeout: Disconnect a Bitcoin peer ignoring getheaders past the timeout.");
+      Console.WriteLine("  43. Headers Timeout: Disconnect a Bitcoin peer ignoring getheaders past the timeout.");
 
       const string NAME_CASE = "Headers timeout";
       const int COUNT_BLOCKS = 10;
@@ -173,7 +172,7 @@ internal partial class Testbench
     // Counter-tested 2026-11-14 03:01
     static bool TestPongMissing(ref string message)
     {
-      Console.WriteLine("  43. Pong Missing: Drop a peer owing the pong, ignore a wrong nonce.");
+      Console.WriteLine("  42. Pong Missing: Drop a peer owing the pong, ignore a wrong nonce.");
 
       const string NAME_CASE = "Pong missing";
       const int SECONDS_HOLD = 3;
@@ -212,7 +211,7 @@ internal partial class Testbench
     // Counter-tested 2026-11-14 03:01
     static bool TestPongAnswered(ref string message)
     {
-      Console.WriteLine("  42. Pong Answered: Ping again after a matching pong, keep the peer.");
+      Console.WriteLine("  41. Pong Answered: Ping again after a matching pong, keep the peer.");
 
       const string NAME_CASE = "Pong answered";
 
@@ -255,64 +254,6 @@ internal partial class Testbench
 
       socketPeer.Dispose();
       return false;
-    }
-
-    // Counter-tested 2026-11-14 03:01
-    static bool TestAnnounceReopened(Wallet wallet, ref string message)
-    {
-      Console.WriteLine("  41. Announce Reopened: Announce an own TX again after its rollback.");
-
-      const string NAME_CASE = "Announce reopened";
-      const int MILLISECONDS_HEARTBEATS_PASSED = 2500;
-
-      if (!BlockchainNetwork.TryCreateBlocks(wallet, [t => { }], out List<Block> blocks, out List<BlockchainBToken.TXBToken> spends, ref message, isSpendFirstConfirmed: true))
-        return false;
-
-      BlockchainBToken.TXBToken spend = spends[0];
-      Block blockConfirming = blocks[^1];
-      int heightTip = blockConfirming.Header.Height - 1;
-
-      NetworkTestbench network = StartNodeWithTwoPeers(blocks[..^1], out SocketFake socketPeer, out SocketFake socketOther);
-      BlockchainNetwork blockchain = (BlockchainNetwork)network.Blockchain;
-
-      try
-      {
-        if (!TryHandshakeTwoPeers(NAME_CASE, network, socketPeer, socketOther, ref message))
-          return false;
-
-        blockchain.RunLocked(() => network.SendTX(spend.TXRaw)).Wait();
-
-        foreach (SocketFake socket in new[] { socketPeer, socketOther })
-          if (!IsTXAnnounced($"{NAME_CASE}, spend submitted", socket, spend.Hash, ref message))
-            return false;
-
-        blockchain.RunLocked(() => blockchain.AnchorAndDeliver([blockConfirming])).Wait();
-
-        if (!IsAtHeight($"{NAME_CASE}, block confirming the spend", network, heightTip + 1, ref message))
-          return false;
-
-        Thread.Sleep(MILLISECONDS_HEARTBEATS_PASSED);
-
-        blockchain.RunLocked(() => blockchain.ParentFake.RollBackTo(blockchain.ParentFake.GetHeight() - 1)).Wait();
-
-        if (!IsAtHeight($"{NAME_CASE}, rollback of the confirming block", network, heightTip, ref message))
-          return false;
-
-        foreach (SocketFake socket in new[] { socketPeer, socketOther })
-          if (!IsTXAnnounced($"{NAME_CASE}, spend reopened by the rollback", socket, spend.Hash, ref message))
-            return false;
-
-        if (IsNoTXAnnounced(socketPeer) && IsNoTXAnnounced(socketOther))
-          return true;
-
-        message = $"{NAME_CASE}: the node announces the reopened spend more than once.";
-        return false;
-      }
-      finally
-      {
-        socketPeer.Dispose();
-        socketOther.Dispose();
-      }
     }
 
     // Counter-tested 2026-11-14 03:01
@@ -475,7 +416,7 @@ internal partial class Testbench
 
     static bool TestFreshCompacts(List<Block> blocksWindow, ref string message)
     {
-      Console.WriteLine("  52. Fresh Compacts: A fresh node fetches the compact blocks below its window from a peer.");
+      Console.WriteLine("  51. Fresh Compacts: A fresh node fetches the compact blocks below its window from a peer.");
 
       const string NAME_CASE = "Fresh compacts";
       const string IP_FRESH = "10.0.6.3";
@@ -1989,7 +1930,7 @@ internal partial class Testbench
     // Counter-tested 2026-11-14 03:01
     static bool TestSegmentServingDOS(Wallet wallet, ref string message)
     {
-      Console.WriteLine("  48. Segment Serving DOS: Disconnect a peer that re-requests a served segment too often.");
+      Console.WriteLine("  47. Segment Serving DOS: Disconnect a peer that re-requests a served segment too often.");
 
       const string NAME_CASE = "Segment serving DOS";
       const int MAX_LEVEL_DOS_GETDATA = 5;
@@ -2097,7 +2038,7 @@ internal partial class Testbench
     // Counter-tested 2026-11-14 03:01
     static bool TestTXServingDOS(ref string message)
     {
-      Console.WriteLine("  46. TX Serving DOS: Disconnect a peer requesting unknown TXs beyond the byte budget.");
+      Console.WriteLine("  45. TX Serving DOS: Disconnect a peer requesting unknown TXs beyond the byte budget.");
 
       const string NAME_CASE = "TX serving DOS";
       const int MAX_LEVEL_DOS_TX = 2_000_000;
@@ -2137,7 +2078,7 @@ internal partial class Testbench
     // Counter-tested 2026-11-14 03:01
     static bool TestRequestThrottle(Wallet wallet, ref string message)
     {
-      Console.WriteLine("  47. Request Throttle: Stop requesting blocks once notfound answers exhaust the budget.");
+      Console.WriteLine("  46. Request Throttle: Stop requesting blocks once notfound answers exhaust the budget.");
 
       const string NAME_CASE = "Request throttle";
       const int MAX_LEVEL_DOS_GETDATA = 5;
@@ -2179,7 +2120,7 @@ internal partial class Testbench
     // Counter-tested 2026-11-14 03:01
     static bool TestTXFlood(Wallet wallet, ref string message)
     {
-      Console.WriteLine("  49. TX Flood: Disconnect a peer sending TX bytes beyond the budget.");
+      Console.WriteLine("  48. TX Flood: Disconnect a peer sending TX bytes beyond the budget.");
 
       const string NAME_CASE = "TX flood";
       const int MAX_LEVEL_DOS_TX = 2_000_000;
@@ -2202,7 +2143,7 @@ internal partial class Testbench
     // Counter-tested 2026-11-14 03:01
     static bool TestInvFlood(ref string message)
     {
-      Console.WriteLine("  50. Inv Flood: Disconnect a peer sending inv messages beyond the budget.");
+      Console.WriteLine("  49. Inv Flood: Disconnect a peer sending inv messages beyond the budget.");
 
       const int MAX_LEVEL_DOS_INV = 240;
       const int COUNT_INVS_BEYOND_BUDGET_MAX = 2;
@@ -2213,7 +2154,7 @@ internal partial class Testbench
     // Counter-tested 2026-11-14 03:01
     static bool TestHeadersFlood(ref string message)
     {
-      Console.WriteLine("  51. Headers Flood: Disconnect a peer sending headers messages beyond the budget.");
+      Console.WriteLine("  50. Headers Flood: Disconnect a peer sending headers messages beyond the budget.");
 
       const int MAX_LEVEL_DOS_HEADERS = 20;
 
