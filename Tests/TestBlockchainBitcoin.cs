@@ -106,7 +106,7 @@ internal partial class Testbench
 
       blockchain.InsertHeadersInTree(headersBase);
 
-      HeaderBitcoin headerBeforeRetargetFirst = CreateHeader(hashPrevious, UNIX_TIME_SECONDS_ROOT + TIMESPAN_RETARGET_SECONDS, N_BITS_ROOT);
+      BlockchainBitcoin.HeaderBitcoin headerBeforeRetargetFirst = CreateHeader(hashPrevious, UNIX_TIME_SECONDS_ROOT + TIMESPAN_RETARGET_SECONDS, N_BITS_ROOT);
       uint unixTimeSecondsIntervalSecond = UNIX_TIME_SECONDS_ROOT + TIMESPAN_RETARGET_SECONDS * 3 / 2;
       Header headerIntervalSecondFirst = CreateHeader(headerBeforeRetargetFirst.Hash, unixTimeSecondsIntervalSecond, N_BITS_ROOT);
       List<Header> headersIntervalSecond = [headerBeforeRetargetFirst, headerIntervalSecondFirst, .. CreateHeadersInterval(headerIntervalSecondFirst.Hash, unixTimeSecondsIntervalSecond + 1)];
@@ -152,7 +152,7 @@ internal partial class Testbench
 
       internal Block ReloadBlockStored(Block block)
       {
-        Header header = new HeaderBitcoin(block.Header.Hash, 0, block.Header.HashPrevious, null, 0, 0, 0) { Height = block.Header.Height };
+        Header header = new BlockchainBitcoin.HeaderBitcoin(block.Header.Hash, 0, block.Header.HashPrevious, null, 0, 0, 0) { Height = block.Header.Height };
 
         return TryParseBlockStored(header, CreateDocumentBlockCompact(block.Header, ParserToken.EnumerateAnchorsEligible(block.TXs, block.Header.Height)), out Block blockReloaded) ? blockReloaded : null;
       }
@@ -182,9 +182,9 @@ internal partial class Testbench
       }
     }
 
-    static HeaderBitcoin CreateHeaderRootEasy()
+    static BlockchainBitcoin.HeaderBitcoin CreateHeaderRootEasy()
     {
-      HeaderBitcoin header = CreateHeader(new byte[32], UNIX_TIME_SECONDS_ROOT, N_BITS_EASY);
+      BlockchainBitcoin.HeaderBitcoin header = CreateHeader(new byte[32], UNIX_TIME_SECONDS_ROOT, N_BITS_EASY);
       header.Height = HEIGHT_ROOT;
 
       return header;
@@ -197,9 +197,9 @@ internal partial class Testbench
       return new BlockchainBitcoinStore();
     }
 
-    static HeaderBitcoin CreateHeader(byte[] hashPrevious, uint unixTimeSeconds, uint nBits)
+    static BlockchainBitcoin.HeaderBitcoin CreateHeader(byte[] hashPrevious, uint unixTimeSeconds, uint nBits)
     {
-      HeaderBitcoin header = new(
+      BlockchainBitcoin.HeaderBitcoin header = new(
         headerHash: null,
         version: 0x20000000,
         hashPrevious: hashPrevious,
@@ -258,7 +258,7 @@ internal partial class Testbench
           Header = block.Header
         };
 
-        new ParserBitcoin().ParseBlock(blockParsed, verifySignatures: false);
+        new BlockchainBitcoin.ParserBitcoin().ParseBlock(blockParsed, verifySignatures: false);
         Blockchain.ParserToken.DrawAnchorsWinner(blockParsed.Header, Blockchain.ParserToken.EnumerateAnchorsEligible(blockParsed.TXs, blockParsed.Header.Height), 0);
 
         string nameParser = $"Anchor winners drawn by ParserBitcoin in block {block.Header.Hash.ToHexString()}";
@@ -458,9 +458,9 @@ internal partial class Testbench
       return true;
     }
 
-    static HeaderBitcoin MineHeader(uint unixTimeSeconds, byte[] hashPrevious, byte[] merkleRoot, Func<byte[], bool> isHashWanted)
+    static BlockchainBitcoin.HeaderBitcoin MineHeader(uint unixTimeSeconds, byte[] hashPrevious, byte[] merkleRoot, Func<byte[], bool> isHashWanted)
     {
-      HeaderBitcoin header = CreateHeader(hashPrevious, unixTimeSeconds, N_BITS_EASY);
+      BlockchainBitcoin.HeaderBitcoin header = CreateHeader(hashPrevious, unixTimeSeconds, N_BITS_EASY);
       header.MerkleRoot = merkleRoot;
 
       do
@@ -476,7 +476,7 @@ internal partial class Testbench
     static void ParseHeader(byte[] headerRaw)
     {
       int index = 0;
-      new ParserBitcoin().ParseHeader(headerRaw, ref index);
+      new BlockchainBitcoin.ParserBitcoin().ParseHeader(headerRaw, ref index);
     }
   }
 }

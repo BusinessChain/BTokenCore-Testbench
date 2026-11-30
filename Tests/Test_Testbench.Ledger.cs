@@ -36,31 +36,6 @@ internal partial class Testbench
         ParentFake = blockchainParent as BlockchainParentFake;
       }
 
-      internal void SetFeeAnchor()
-      {
-        StartMining(1, FEE_ANCHOR);
-        StopMining();
-      }
-
-      internal bool TryMineAnchor(string nameCase, Action mine, out BlockchainBitcoin.TXBitcoin tXAnchor, ref string message)
-      {
-        tXAnchor = null;
-
-        if (!IsAccepted($"{nameCase}, mining", mine, ref message))
-          return false;
-
-        List<byte[]> hashesAnchor = ParentFake.GetHashesTXOwnedUnconfirmed();
-
-        if (hashesAnchor.Count == 1 && ParentFake.GetTX(hashesAnchor[0]) is BlockchainBitcoin.TXBitcoin tXOwned)
-        {
-          tXAnchor = tXOwned;
-          return true;
-        }
-
-        message = $"{nameCase}: mining left {hashesAnchor.Count} anchors at the Bitcoin tip, expected one.";
-        return false;
-      }
-
       protected void DeliverBlocks(List<Block> blocksLedger)
       {
         while (FetchHeaderBlockMissingNext(h => true) is Header header)
@@ -78,17 +53,15 @@ internal partial class Testbench
 
       protected static Wallet CreateWallet()
       {
-        string pathWallet = Path.GetTempFileName();
+        string nameToken = Guid.NewGuid().ToString("N");
 
         try
         {
-          File.WriteAllText(pathWallet, Crypto.GenerateKeyPrivate());
-
-          return new Wallet(pathWallet);
+          return new Wallet(nameToken);
         }
         finally
         {
-          File.Delete(pathWallet);
+          Directory.Delete($"Wallet{nameToken}", recursive: true);
         }
       }
 
@@ -130,7 +103,7 @@ internal partial class Testbench
 
       protected override Header CreateHeaderRoot()
       {
-        return new HeaderBToken { Hash = new byte[32], Height = 0 };
+        return new BlockchainBToken.HeaderBToken { Hash = new byte[32], Height = 0 };
       }
 
       protected static bool TryCreateLedger(Wallet wallet, out Ledger ledger, ref string message)
@@ -205,7 +178,7 @@ internal partial class Testbench
         {
           byte[] segment = GetSegmentSweptByBlock(header.Hash);
 
-          if (segment == null || !SHA256.HashData(segment).IsAllBytesEqual(((HeaderBToken)header).HashAccounts))
+          if (segment == null || !SHA256.HashData(segment).IsAllBytesEqual(((BlockchainBToken.HeaderBToken)header).HashAccounts))
           {
             message = $"{nameCase}: segment {header.Height % COUNT_SEGMENTS} served for height {header.Height} " +
               $"{(segment == null ? "is missing" : "doesn't match HashAccounts of its block")}.";
@@ -233,7 +206,7 @@ internal partial class Testbench
           HeightTip = heightRoot;
 
           Accounts.Load(LiteDatabase);
-          Accounts.Install([], new HeaderBToken { Hash = new byte[32], Height = heightRoot }, null, out _);
+          Accounts.Install([], new BlockchainBToken.HeaderBToken { Hash = new byte[32], Height = heightRoot }, null, out _);
         }
 
         internal Ledger(Ledger ledgerServing, int heightInstalled)
@@ -316,7 +289,7 @@ internal partial class Testbench
           Dictionary<byte[], Account> accountsAfter = ApplyBlock(tXs, height, out _);
 
           Block block = CreateBlock(tXs, height);
-          HeaderBToken header = (HeaderBToken)block.Header;
+          BlockchainBToken.HeaderBToken header = (BlockchainBToken.HeaderBToken)block.Header;
           header.HashPrevious = HashTip;
           header.HashAccounts = ComputeHashAccounts(accountsAfter, height);
           header.ComputeHash();
@@ -555,7 +528,7 @@ internal partial class Testbench
               return false;
             }
 
-            if (!SHA256.HashData(segment).IsAllBytesEqual(((HeaderBToken)header).HashAccounts))
+            if (!SHA256.HashData(segment).IsAllBytesEqual(((BlockchainBToken.HeaderBToken)header).HashAccounts))
             {
               message = $"Served segments, {nameCase}: segment {header.Height % COUNT_SEGMENTS} served for height {header.Height} doesn't match HashAccounts of its block.";
               return false;

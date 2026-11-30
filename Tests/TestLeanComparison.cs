@@ -158,9 +158,9 @@ internal partial class Testbench
 
       static Block ParseBlockBytes(byte[] bytesBlock, int height)
       {
-        return ParseBlockBuffer(bytesBlock, new HeaderBToken
+        return ParseBlockBuffer(bytesBlock, new BlockchainBToken.HeaderBToken
         {
-          Hash = Crypto.ComputeHash256(bytesBlock.AsSpan(0, HeaderBToken.COUNT_HEADER_BYTES)),
+          Hash = Crypto.ComputeHash256(bytesBlock.AsSpan(0, BlockchainBToken.HeaderBToken.COUNT_HEADER_BYTES)),
           HashPrevious = bytesBlock[4..36],
           Height = height
         });
@@ -168,7 +168,7 @@ internal partial class Testbench
 
       static byte[] SerializeBlock(Block block, byte[] hashPrevious, byte[] hashAccounts)
       {
-        HeaderBToken header = (HeaderBToken)block.Header;
+        BlockchainBToken.HeaderBToken header = (BlockchainBToken.HeaderBToken)block.Header;
         header.HashPrevious = hashPrevious;
         header.HashAccounts = hashAccounts;
         header.ComputeHash();
@@ -204,7 +204,7 @@ internal partial class Testbench
           Random = new Random(seed);
 
           Accounts.Load(LiteDatabase);
-          Accounts.Install([], new HeaderBToken { Hash = new byte[32], Height = 0 }, null, out _);
+          Accounts.Install([], new BlockchainBToken.HeaderBToken { Hash = new byte[32], Height = 0 }, null, out _);
 
           for (int i = 0; i < COUNT_KEYS; i++)
             Keys.Add(CreateKey());
@@ -332,7 +332,7 @@ internal partial class Testbench
             bytesBlockMutated = SerializeBlock(
               CreateBlock([.. blockMutated.TXs.Cast<TXBToken>(), tXSpend], heightMutated),
               blockMutated.Header.HashPrevious,
-              ((HeaderBToken)blockMutated.Header).HashAccounts);
+              ((BlockchainBToken.HeaderBToken)blockMutated.Header).HashAccounts);
 
             blockMutated = ParseBlockBytes(bytesBlockMutated, heightMutated);
           }
@@ -372,7 +372,7 @@ internal partial class Testbench
             {
               foreach ((byte[] segment, Block block, _) in sweeps)
               {
-                if (!SHA256.HashData(segment).IsAllBytesEqual(((HeaderBToken)block.Header).HashAccounts))
+                if (!SHA256.HashData(segment).IsAllBytesEqual(((BlockchainBToken.HeaderBToken)block.Header).HashAccounts))
                   throw new ProtocolException($"Segment for block at height {block.Header.Height} does not match its HashAccounts.");
 
                 if (!DatabaseAccounts.IsSegmentValid(segment, block.Header.Height % COUNT_SEGMENTS))

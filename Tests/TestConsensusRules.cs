@@ -42,7 +42,7 @@ internal partial class Testbench
         && Test_HashAnchors(Testbench.Wallet, ref message);
     }
 
-    bool Test_HashAnchors(Blockchain.Wallet wallet, ref string message)
+    bool Test_HashAnchors(Wallet wallet, ref string message)
     {
       Console.WriteLine("  22. Anchor Commitment: Accept correct HashAnchors, reject missing anchor or swapped order.");
 
@@ -64,7 +64,7 @@ internal partial class Testbench
     static Block CreateBlockHashAnchors(List<BlockchainBToken.TXBToken> tXs, TXOutputTokenAnchor[] anchors)
     {
       Block block = CreateBlock(tXs);
-      ((HeaderBToken)block.Header).HashAnchors = Blockchain.ParserToken.ComputeHashAnchors(anchors);
+      ((BlockchainBToken.HeaderBToken)block.Header).HashAnchors = Blockchain.ParserToken.ComputeHashAnchors(anchors);
       block.Header.ComputeHash();
 
       return block;
@@ -82,9 +82,9 @@ internal partial class Testbench
 
       byte[] headerNegativeLength = [
         .. MAGIC_BYTES,
-        .. Encoding.ASCII.GetBytes("block".PadRight(SocketTCP.SIZE_COMMAND, '\0')),
+        .. Encoding.ASCII.GetBytes("block".PadRight(CommunicationTCP.SocketTCP.SIZE_COMMAND, '\0')),
         .. BitConverter.GetBytes(-1),
-        .. new byte[SocketTCP.SIZE_CHECKSUM]];
+        .. new byte[CommunicationTCP.SocketTCP.SIZE_CHECKSUM]];
 
       string error = ReceiveBlockPayload("payload of SizeBlockMax bytes", (s, c) => s.SendMessage("block", SIZE_BLOCK_MAX, payload), payload[..SIZE_BLOCK_MAX]).GetAwaiter().GetResult();
 
@@ -101,23 +101,23 @@ internal partial class Testbench
       return false;
     }
 
-    static async Task<string> ReceiveBlockPayload(string nameCase, Func<SocketTCP, TcpClient, Task> send, byte[] payloadExpected)
+    static async Task<string> ReceiveBlockPayload(string nameCase, Func<CommunicationTCP.SocketTCP, TcpClient, Task> send, byte[] payloadExpected)
     {
       TcpListener listener = new(IPAddress.Loopback, 0);
       listener.Start();
 
       TcpClient clientSending = new();
-      SocketTCP socketReceiving = null;
+      CommunicationTCP.SocketTCP socketReceiving = null;
 
       try
       {
         Task<TcpClient> accepting = listener.AcceptTcpClientAsync();
         await clientSending.ConnectAsync(IPAddress.Loopback, ((IPEndPoint)listener.LocalEndpoint).Port);
 
-        socketReceiving = new SocketTCP(await accepting);
+        socketReceiving = new CommunicationTCP.SocketTCP(await accepting);
         await socketReceiving.Start(MAGIC_BYTES);
 
-        SocketTCP socketSending = new(clientSending);
+        CommunicationTCP.SocketTCP socketSending = new(clientSending);
         await socketSending.Start(MAGIC_BYTES);
 
         Task sending = send(socketSending, clientSending);
@@ -190,7 +190,7 @@ internal partial class Testbench
           || !ledger.TryInsertBlock("spend with HeightAccountCreated one higher", [ledger.CreateCoinbase(wallet, iDMiner, FEE), ledger.CreateTXSpend(wallet, iDReceiver, VALUE_SPEND, t => t.HeightAccountCreated += 1)], isValidExpected: false, null, ref message)
           || !ledger.TryInsertBlock("spend of one more than the Balance", [ledger.CreateCoinbase(wallet, iDMiner, FEE), ledger.CreateTXSpend(wallet, iDReceiver, balanceWallet - FEE + 1, t => { })], isValidExpected: false, null, ref message)
           || !ledger.TryInsertBlock("spend from an unknown account", [ledger.CreateCoinbase(wallet, iDMiner, FEE), tXSpend], isValidExpected: false, b => ((TXBToken)b.TXs[1]).IDAccountSource = iDUnknown, ref message)
-          || !ledger.TryInsertBlock("block with wrong HashAccounts", [ledger.CreateCoinbase(wallet, iDMiner, FEE), tXSpend], isValidExpected: false, b => ((HeaderBToken)b.Header).HashAccounts = SHA256.HashData(((HeaderBToken)b.Header).HashAccounts), ref message)
+          || !ledger.TryInsertBlock("block with wrong HashAccounts", [ledger.CreateCoinbase(wallet, iDMiner, FEE), tXSpend], isValidExpected: false, b => ((BlockchainBToken.HeaderBToken)b.Header).HashAccounts = SHA256.HashData(((BlockchainBToken.HeaderBToken)b.Header).HashAccounts), ref message)
           || !ledger.TryInsertBlock("valid spend", [ledger.CreateCoinbase(wallet, iDMiner, FEE), tXSpend], isValidExpected: true, null, ref message)
           || !ledger.TryInsertBlock("TX paying only a Fee", [ledger.CreateCoinbase(wallet, iDMiner, FEE), ledger.CreateTXSpend(wallet, iDReceiver, VALUE_SPEND, t => t.TXOutputs.Clear())], isValidExpected: true, null, ref message)
           || !ledger.TryInsertBlock("replayed spend", [ledger.CreateCoinbase(wallet, iDMiner, FEE), tXSpend], isValidExpected: false, null, ref message))
@@ -428,7 +428,7 @@ internal partial class Testbench
       byte[] headerRawAheadInsideLimit = MineHeaderBitcoin(unixTimeNow + 2 * SECONDS_HOUR - 60, (hash, target) => hash <= target);
       byte[] headerRawAheadBeyondLimit = MineHeaderBitcoin(unixTimeNow + 2 * SECONDS_HOUR + 60, (hash, target) => hash <= target);
 
-      HeaderBitcoin headerTip;
+      BlockchainBitcoin.HeaderBitcoin headerTip;
 
       try
       {
@@ -478,12 +478,12 @@ internal partial class Testbench
     static void ParseHeaderBitcoin(byte[] headerRaw)
     {
       int index = 0;
-      _ = new HeaderBitcoin(headerRaw, ref index);
+      _ = new BlockchainBitcoin.HeaderBitcoin(headerRaw, ref index);
     }
 
-    static HeaderBitcoin CreateHeaderBitcoin(byte[] hashPrevious, uint unixTimeSeconds, uint nBits)
+    static BlockchainBitcoin.HeaderBitcoin CreateHeaderBitcoin(byte[] hashPrevious, uint unixTimeSeconds, uint nBits)
     {
-      HeaderBitcoin header = new(
+      BlockchainBitcoin.HeaderBitcoin header = new(
         headerHash: null,
         version: 0x20000000,
         hashPrevious: hashPrevious,
@@ -497,22 +497,22 @@ internal partial class Testbench
       return header;
     }
 
-    static HeaderBitcoin AppendHeaderBitcoin(HeaderBitcoin headerPrevious, uint unixTimeSeconds, uint nBits)
+    static BlockchainBitcoin.HeaderBitcoin AppendHeaderBitcoin(BlockchainBitcoin.HeaderBitcoin headerPrevious, uint unixTimeSeconds, uint nBits)
     {
-      HeaderBitcoin header = CreateHeaderBitcoin(headerPrevious.Hash, unixTimeSeconds, nBits);
+      BlockchainBitcoin.HeaderBitcoin header = CreateHeaderBitcoin(headerPrevious.Hash, unixTimeSeconds, nBits);
       header.AppendToHeader(headerPrevious);
 
       return header;
     }
 
-    static HeaderBitcoin CreateChainBitcoin(int countHeaders, Func<int, uint> getUnixTimeSeconds, uint nBits)
+    static BlockchainBitcoin.HeaderBitcoin CreateChainBitcoin(int countHeaders, Func<int, uint> getUnixTimeSeconds, uint nBits)
     {
-      HeaderBitcoin header = CreateHeaderBitcoin(new byte[32], getUnixTimeSeconds(0), nBits);
+      BlockchainBitcoin.HeaderBitcoin header = CreateHeaderBitcoin(new byte[32], getUnixTimeSeconds(0), nBits);
 
       for (int i = 1; i < countHeaders; i++)
       {
         if (i % COUNT_HEADERS_RETARGET == 0)
-          nBits = ComputeNBitsRetarget(nBits, header.UnixTimeSeconds - ((HeaderBitcoin)header.GetHeaderAncestor(i - COUNT_HEADERS_RETARGET)).UnixTimeSeconds);
+          nBits = ComputeNBitsRetarget(nBits, header.UnixTimeSeconds - ((BlockchainBitcoin.HeaderBitcoin)header.GetHeaderAncestor(i - COUNT_HEADERS_RETARGET)).UnixTimeSeconds);
 
         header = AppendHeaderBitcoin(header, getUnixTimeSeconds(i), nBits);
       }
@@ -525,7 +525,7 @@ internal partial class Testbench
       uint secondsBetweenHeaders = secondsTimespan / (COUNT_HEADERS_RETARGET - 1);
       uint unixTimeIntervalSecond = UNIX_TIME_START + COUNT_HEADERS_RETARGET * SECONDS_BLOCK;
 
-      HeaderBitcoin headerTip;
+      BlockchainBitcoin.HeaderBitcoin headerTip;
 
       try
       {
@@ -593,7 +593,7 @@ internal partial class Testbench
     const long VALUE_OUTPUT = 50000;
 
     // Counter-tested 2026-11-13 14:03
-    bool Test_TXRules(Blockchain.Wallet wallet, ref string message)
+    bool Test_TXRules(Wallet wallet, ref string message)
     {
       Console.WriteLine("  2. TX Rules: Reject invalid Fee, Value, script, signature, outputs; check IsLockTimeValid.");
 
@@ -655,7 +655,7 @@ internal partial class Testbench
     const int LENGTH_PUBKEY = 33;
     const int HEIGHT_BLOCK = 737858;
 
-    static byte[] CreateTXRawSigned(Blockchain.Wallet wallet, Action<BlockchainBToken.TXBToken> alter)
+    static byte[] CreateTXRawSigned(Wallet wallet, Action<BlockchainBToken.TXBToken> alter)
     {
       BlockchainBToken.TXBToken tX = CreateTXBToken(wallet.KeyPublicReceiving, wallet.Hash160KeyPublicReceiving);
       alter(tX);
@@ -664,7 +664,7 @@ internal partial class Testbench
       return tX.TXRaw;
     }
 
-    static bool IsLockTimeValidExpected(Blockchain.Wallet wallet, bool hasAnchor, int offsetLockTime, bool isValidExpected, ref string message)
+    static bool IsLockTimeValidExpected(Wallet wallet, bool hasAnchor, int offsetLockTime, bool isValidExpected, ref string message)
     {
       BlockchainBToken.TXBToken tX = hasAnchor
         ? CreateTXBToken(wallet.KeyPublicReceiving, wallet.Hash160KeyPublicReceiving, CreateTXOutputTokenAnchor(ID_TOKEN, 0))
@@ -681,7 +681,7 @@ internal partial class Testbench
     }
 
     // Counter-tested 2026-11-13 14:03
-    bool Test_BlockRules(Blockchain.Wallet wallet, ref string message)
+    bool Test_BlockRules(Wallet wallet, ref string message)
     {
       Console.WriteLine("  1. Block Rules: Reject unexpected header, missing or repeated TXs, wrong MerkleRoot.");
 
@@ -704,21 +704,21 @@ internal partial class Testbench
       block.Serialize();
       byte[] bufferBlock = block.Buffer[..block.LengthDataPayload];
 
-      HeaderBToken headerHashOther = new()
+      BlockchainBToken.HeaderBToken headerHashOther = new()
       {
         Hash = SHA256.HashData(block.Header.Hash),
         HashPrevious = block.Header.HashPrevious,
         Height = block.Header.Height
       };
 
-      HeaderBToken headerHashPreviousOther = new()
+      BlockchainBToken.HeaderBToken headerHashPreviousOther = new()
       {
         Hash = block.Header.Hash,
         HashPrevious = SHA256.HashData(block.Header.HashPrevious),
         Height = block.Header.Height
       };
 
-      HeaderBToken headerExpected = new()
+      BlockchainBToken.HeaderBToken headerExpected = new()
       {
         Hash = block.Header.Hash,
         HashPrevious = block.Header.HashPrevious,

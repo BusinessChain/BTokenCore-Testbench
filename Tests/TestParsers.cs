@@ -24,7 +24,7 @@ internal partial class Testbench
     {
       message = "";
 
-      Blockchain.Wallet wallet = Testbench.Wallet;
+      Wallet wallet = Testbench.Wallet;
 
       return Test_HeaderBToken(ref message)
         && Test_HeaderBitcoin(ref message)
@@ -46,7 +46,7 @@ internal partial class Testbench
     {
       Console.WriteLine("  1. HeaderBToken Round-Trip: Serialize and parse HeaderBToken at two buffer offsets.");
 
-      HeaderBToken header = CreateHeaderBToken("5a38043063d4da8309c3cbb2ffd20db190d74bdce1dec3f716d2ffc553864717".ToBinary());
+      BlockchainBToken.HeaderBToken header = CreateHeaderBToken("5a38043063d4da8309c3cbb2ffd20db190d74bdce1dec3f716d2ffc553864717".ToBinary());
 
       byte[] headerSerialized = header.Serialize();
 
@@ -54,24 +54,24 @@ internal partial class Testbench
         && IsHeaderBTokenParsedEqual(header, EmbedInBuffer(headerSerialized), COUNT_BYTES_LEADING, ref message);
     }
 
-    static bool IsHeaderBTokenParsedEqual(HeaderBToken header, byte[] buffer, int indexStart, ref string message)
+    static bool IsHeaderBTokenParsedEqual(BlockchainBToken.HeaderBToken header, byte[] buffer, int indexStart, ref string message)
     {
       int index = indexStart;
 
-      HeaderBToken headerParsed = new(buffer, ref index);
+      BlockchainBToken.HeaderBToken headerParsed = new(buffer, ref index);
 
-      string nameParser = $"{nameof(HeaderBToken)} parsed from index {indexStart}";
+      string nameParser = $"{nameof(BlockchainBToken.HeaderBToken)} parsed from index {indexStart}";
 
       return AreHeadersBTokenEqual(nameParser, header, headerParsed, ref message)
-        && IsFieldEqual(nameParser, "index after parsing", indexStart + HeaderBToken.COUNT_HEADER_BYTES, index, ref message);
+        && IsFieldEqual(nameParser, "index after parsing", indexStart + BlockchainBToken.HeaderBToken.COUNT_HEADER_BYTES, index, ref message);
     }
 
-    static bool AreHeadersBTokenEqual(string nameParser, HeaderBToken header, HeaderBToken headerParsed, ref string message)
+    static bool AreHeadersBTokenEqual(string nameParser, BlockchainBToken.HeaderBToken header, BlockchainBToken.HeaderBToken headerParsed, ref string message)
     {
       return IsFieldEqual(nameParser, nameof(Header.Version), header.Version, headerParsed.Version, ref message)
         && IsFieldEqual(nameParser, nameof(Header.HashPrevious), header.HashPrevious, headerParsed.HashPrevious, ref message)
         && IsFieldEqual(nameParser, nameof(Header.MerkleRoot), header.MerkleRoot, headerParsed.MerkleRoot, ref message)
-        && IsFieldEqual(nameParser, nameof(HeaderBToken.HashAccounts), header.HashAccounts, headerParsed.HashAccounts, ref message)
+        && IsFieldEqual(nameParser, nameof(BlockchainBToken.HeaderBToken.HashAccounts), header.HashAccounts, headerParsed.HashAccounts, ref message)
         && IsFieldEqual(nameParser, nameof(Header.Nonce), header.Nonce, headerParsed.Nonce, ref message)
         && IsFieldEqual(nameParser, nameof(Header.Hash), header.Hash, headerParsed.Hash, ref message);
     }
@@ -85,23 +85,23 @@ internal partial class Testbench
 
       int index = 0;
 
-      HeaderBitcoin headerParsed = new(headerRaw, ref index);
+      BlockchainBitcoin.HeaderBitcoin headerParsed = new(headerRaw, ref index);
 
-      string nameParser = $"{nameof(HeaderBitcoin)} of block 737857";
+      string nameParser = $"{nameof(BlockchainBitcoin.HeaderBitcoin)} of block 737857";
 
       return IsFieldEqual(nameParser, nameof(Header.Hash), "0000000000000000000735fc64773067fd0175461148902c97c494ffa3ca9306".ToBinary(), headerParsed.Hash, ref message)
         && IsFieldEqual(nameParser, nameof(Header.Version), 0x21d18000u, headerParsed.Version, ref message)
         && IsFieldEqual(nameParser, nameof(Header.HashPrevious), "0000000000000000000230d9bb1db81e56916b0c2c7363231e75b82b24714482".ToBinary(), headerParsed.HashPrevious, ref message)
         && IsFieldEqual(nameParser, nameof(Header.MerkleRoot), "5a38043063d4da8309c3cbb2ffd20db190d74bdce1dec3f716d2ffc553864717".ToBinary(), headerParsed.MerkleRoot, ref message)
-        && IsFieldEqual(nameParser, nameof(HeaderBitcoin.UnixTimeSeconds), 1653491077u, headerParsed.UnixTimeSeconds, ref message)
-        && IsFieldEqual(nameParser, nameof(HeaderBitcoin.NBits), 0x17096a20u, headerParsed.NBits, ref message)
+        && IsFieldEqual(nameParser, nameof(BlockchainBitcoin.HeaderBitcoin.UnixTimeSeconds), 1653491077u, headerParsed.UnixTimeSeconds, ref message)
+        && IsFieldEqual(nameParser, nameof(BlockchainBitcoin.HeaderBitcoin.NBits), 0x17096a20u, headerParsed.NBits, ref message)
         && IsFieldEqual(nameParser, nameof(Header.Nonce), 0x42a47d62u, headerParsed.Nonce, ref message)
-        && IsFieldEqual(nameParser, "index after parsing", HeaderBitcoin.COUNT_HEADER_BYTES, index, ref message)
+        && IsFieldEqual(nameParser, "index after parsing", BlockchainBitcoin.HeaderBitcoin.COUNT_HEADER_BYTES, index, ref message)
         && IsFieldEqual(nameParser, "serialized bytes", headerRaw, headerParsed.Serialize(), ref message);
     }
 
     // Counter-tested 2026-11-13 14:03
-    bool Test_TXBToken(Blockchain.Wallet wallet, ref string message)
+    bool Test_TXBToken(Wallet wallet, ref string message)
     {
       Console.WriteLine("  3. TXBToken Round-Trip: Serialize and parse signed and coinbase TXBToken.");
 
@@ -119,7 +119,7 @@ internal partial class Testbench
         && IsTXBTokenParsedEqual(tXCoinbase, EmbedInBuffer(tXCoinbase.TXRaw), COUNT_BYTES_LEADING, isCoinbase: true, ref message);
     }
 
-    bool Test_Block(Blockchain.Wallet wallet, ref string message)
+    bool Test_Block(Wallet wallet, ref string message)
     {
       Console.WriteLine("  4. Block Round-Trip: Serialize and parse BToken block with anchor winner.");
 
@@ -136,7 +136,7 @@ internal partial class Testbench
 
       string nameParser = "Block parsed by ParserBToken";
 
-      if (!AreHeadersBTokenEqual(nameParser, (HeaderBToken)block.Header, (HeaderBToken)blockParsed.Header, ref message)
+      if (!AreHeadersBTokenEqual(nameParser, (BlockchainBToken.HeaderBToken)block.Header, (BlockchainBToken.HeaderBToken)blockParsed.Header, ref message)
         || !IsFieldEqual(nameParser, "TXs.Count", block.TXs.Count, blockParsed.TXs.Count, ref message))
         return false;
 
@@ -148,7 +148,7 @@ internal partial class Testbench
         && IsAnchorWinnerLowestScore(nameParser, blockParsed.Header.Hash, blockParsed.Header, [tXOutputTokenAnchor], ref message);
     }
 
-    bool Test_AnchorsWinner(Blockchain.Wallet wallet, ref string message)
+    bool Test_AnchorsWinner(Wallet wallet, ref string message)
     {
       Console.WriteLine("  5. Anchor Winners: Draw winners of two IDTokens, ignoring anchors with ineligible LockTime.");
 
@@ -212,7 +212,7 @@ internal partial class Testbench
       return true;
     }
 
-    bool Test_ScoreRootHash(Blockchain.Wallet wallet, ref string message)
+    bool Test_ScoreRootHash(Wallet wallet, ref string message)
     {
       Console.WriteLine("  6. Root Hash Score: Score child anchors with the root chain's header hash.");
 
@@ -235,8 +235,8 @@ internal partial class Testbench
       Block block = CreateBlock(tXs);
       block.Serialize();
 
-      HeaderBToken headerRoot = new();
-      HeaderBToken headerMiddle = new() { Hash = RandomNumberGenerator.GetBytes(32), HeaderParent = headerRoot };
+      BlockchainBToken.HeaderBToken headerRoot = new();
+      BlockchainBToken.HeaderBToken headerMiddle = new() { Hash = RandomNumberGenerator.GetBytes(32), HeaderParent = headerRoot };
 
       do
         headerRoot.Hash = RandomNumberGenerator.GetBytes(32);
@@ -247,7 +247,7 @@ internal partial class Testbench
       {
         Block blockParsed = ParseBlockBuffer(
           block.Buffer[..block.LengthDataPayload],
-          new HeaderBToken
+          new BlockchainBToken.HeaderBToken
           {
             Hash = block.Header.Hash,
             HashPrevious = block.Header.HashPrevious,

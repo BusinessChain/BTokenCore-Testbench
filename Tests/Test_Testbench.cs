@@ -35,9 +35,9 @@ internal partial class Testbench
       return new LiteDatabase(new MemoryStream(), new BsonMapper { IncludeFields = true, IncludeNonPublic = true });
     }
 
-    protected static HeaderBToken CreateHeaderBToken(byte[] merkleRoot)
+    protected static BlockchainBToken.HeaderBToken CreateHeaderBToken(byte[] merkleRoot)
     {
-      HeaderBToken header = new(
+      BlockchainBToken.HeaderBToken header = new(
         headerHash: null,
         hashPrevious: "00000000000000000002a7c4c1e48d76c5a37902165a270156b7a8d72728a054".ToBinary(),
         merkleRootHash: merkleRoot,
@@ -70,7 +70,7 @@ internal partial class Testbench
     protected static readonly byte[] ID_TOKEN = [0x01, 0x02, 0x03, 0x04];
 
     protected const string NAME_ID_TOKEN_BTOKEN = "BTK";
-    protected static readonly byte[] ID_TOKEN_BTOKEN = new ParserBToken(NAME_ID_TOKEN_BTOKEN).IDToken;
+    protected static readonly byte[] ID_TOKEN_BTOKEN = new BlockchainBToken.ParserBToken(NAME_ID_TOKEN_BTOKEN).IDToken;
 
     protected const string HEADER_BITCOIN_737857 =
       "0080d121824471242bb8751e2363732c0c6b91561eb81dbbd9300200000000000000000017478653c5ffd216f7c3dee1dc4bd790" +
@@ -118,10 +118,10 @@ internal partial class Testbench
 
     protected static Block CreateBlock(List<BlockchainBToken.TXBToken> tXs, int height = 737858)
     {
-      Block block = new(HeaderBToken.COUNT_HEADER_BYTES + 1 + tXs.Sum(t => t.TXRaw.Length));
+      Block block = new(BlockchainBToken.HeaderBToken.COUNT_HEADER_BYTES + 1 + tXs.Sum(t => t.TXRaw.Length));
       block.TXs.AddRange(tXs);
 
-      HeaderBToken header = CreateHeaderBToken(block.ComputeMerkleRoot());
+      BlockchainBToken.HeaderBToken header = CreateHeaderBToken(block.ComputeMerkleRoot());
       header.Height = height;
       header.HashAnchors = Blockchain.ParserToken.ComputeHashAnchors(Blockchain.ParserToken.EnumerateAnchorsEligible(block.TXs, height));
       header.ComputeHash();
@@ -137,7 +137,7 @@ internal partial class Testbench
 
       return ParseBlockBuffer(
         block.Buffer[..block.LengthDataPayload],
-        new HeaderBToken
+        new BlockchainBToken.HeaderBToken
         {
           Hash = block.Header.Hash,
           HashPrevious = block.Header.HashPrevious,
@@ -145,14 +145,14 @@ internal partial class Testbench
         });
     }
 
-    protected static Block ParseBlockBuffer(byte[] buffer, HeaderBToken headerExpected)
+    protected static Block ParseBlockBuffer(byte[] buffer, BlockchainBToken.HeaderBToken headerExpected)
     {
       Block blockParsed = new(buffer)
       {
         Header = headerExpected
       };
 
-      new ParserBToken(NAME_ID_TOKEN_BTOKEN).ParseBlock(blockParsed, verifySignatures: true);
+      new BlockchainBToken.ParserBToken(NAME_ID_TOKEN_BTOKEN).ParseBlock(blockParsed, verifySignatures: true);
       int countLevelsBelowRoot = 0;
 
       for (Header header = headerExpected.HeaderParent; header != null; header = header.HeaderParent)

@@ -734,7 +734,7 @@ internal partial class Testbench
         return blockchain.IsSynchronized(ledger, "Account synchronizer, segments downloaded after the failing carried block was replaced", HEIGHT_TIP_WINDOW, ref message);
       }
 
-      static List<Block> ForgeBlocks(List<Block> blocksLedger, int heightForged, Action<List<TXBToken>, HeaderBToken> alter)
+      static List<Block> ForgeBlocks(List<Block> blocksLedger, int heightForged, Action<List<TXBToken>, BlockchainBToken.HeaderBToken> alter)
       {
         List<Block> blocksForged = [];
         byte[] hashPrevious = blocksLedger.Single(b => b.Header.Height == heightForged - 1).Header.Hash;
@@ -742,10 +742,10 @@ internal partial class Testbench
         foreach (Block blockLedger in blocksLedger.Where(b => b.Header.Height >= heightForged))
         {
           List<TXBToken> tXs = [.. blockLedger.TXs.Cast<TXBToken>()];
-          HeaderBToken header = new()
+          BlockchainBToken.HeaderBToken header = new()
           {
             HashPrevious = hashPrevious,
-            HashAccounts = ((HeaderBToken)blockLedger.Header).HashAccounts,
+            HashAccounts = ((BlockchainBToken.HeaderBToken)blockLedger.Header).HashAccounts,
             Height = blockLedger.Header.Height
           };
 
@@ -754,7 +754,7 @@ internal partial class Testbench
 
           Block block = CreateBlock(tXs, header.Height);
           header.MerkleRoot = block.Header.MerkleRoot;
-          header.HashAnchors = ((HeaderBToken)block.Header).HashAnchors;
+          header.HashAnchors = ((BlockchainBToken.HeaderBToken)block.Header).HashAnchors;
           header.ComputeHash();
           block.Header = header;
           block.Serialize();
@@ -841,7 +841,7 @@ internal partial class Testbench
             break;
 
           int index = 0;
-          HeaderBToken header = new(documentBlock[NAME_FIELD_BLOCK_BYTES].AsBinary, ref index);
+          BlockchainBToken.HeaderBToken header = new(documentBlock[NAME_FIELD_BLOCK_BYTES].AsBinary, ref index);
 
           blockchainParent.MineBlock([], BlockchainParentFake.CreateAnchor(header.Hash, header.HashPrevious));
         }

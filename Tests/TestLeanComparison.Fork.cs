@@ -118,7 +118,7 @@ internal partial class Testbench
       static Block CreateBlockCoinbaseOffByOne(Ledger ledger, Wallet wallet, byte[] iDMiner)
       {
         Block block = CreateBlock([ledger.CreateCoinbase(wallet, iDMiner, 1)], ledger.GetHeightTip() + 1);
-        HeaderBToken header = (HeaderBToken)block.Header;
+        BlockchainBToken.HeaderBToken header = (BlockchainBToken.HeaderBToken)block.Header;
 
         header.HashPrevious = ledger.GetBlocksInserted()[^1].Header.Hash;
         header.ComputeHash();

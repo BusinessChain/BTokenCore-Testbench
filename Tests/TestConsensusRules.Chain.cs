@@ -92,7 +92,7 @@ internal partial class Testbench
       {
         Console.WriteLine("  9. Known Headers: Insert known, partly known, unconnected and too deep headers.");
 
-        HeaderBToken headerRoot = CreateHeaderBToken(new byte[32]);
+        BlockchainBToken.HeaderBToken headerRoot = CreateHeaderBToken(new byte[32]);
         Chain chainRoot = new(headerRoot);
 
         List<Header> headersMain = CreateHeaders(headerRoot, COUNT_HEADERS_MAIN, nonceBranch: 0);
@@ -140,7 +140,7 @@ internal partial class Testbench
       {
         Console.WriteLine("  10. Header Placeholders: Insert, find and cut off placeholders in all branches.");
 
-        HeaderBToken headerRoot = CreateHeaderBToken(new byte[32]);
+        BlockchainBToken.HeaderBToken headerRoot = CreateHeaderBToken(new byte[32]);
         Chain chainRoot = new(headerRoot);
 
         List<Header> headersMain = CreateHeaders(headerRoot, COUNT_HEADERS_MAIN, nonceBranch: 0);
@@ -213,7 +213,7 @@ internal partial class Testbench
 
       static Header CreatePlaceholder(byte[] hash, byte[] hashPrevious, Header headerParent)
       {
-        return new HeaderBToken(
+        return new BlockchainBToken.HeaderBToken(
           headerHash: hash,
           hashPrevious: hashPrevious,
           merkleRootHash: new byte[32],
@@ -276,7 +276,7 @@ internal partial class Testbench
 
         foreach (Header header in headers)
         {
-          HeaderBToken copy = CreateHeaderBToken(new byte[32]);
+          BlockchainBToken.HeaderBToken copy = CreateHeaderBToken(new byte[32]);
           copy.HashPrevious = header.HashPrevious;
           copy.Nonce = header.Nonce;
           copy.ComputeHash();
@@ -300,7 +300,7 @@ internal partial class Testbench
       {
         Console.WriteLine("  8. Alternating Switches: Switch two competing branches back and forth.");
 
-        HeaderBToken headerRoot = CreateHeaderBToken(new byte[32]);
+        BlockchainBToken.HeaderBToken headerRoot = CreateHeaderBToken(new byte[32]);
         Chain chainRoot = new(headerRoot);
 
         List<Header> headersMain = CreateHeaders(headerRoot, COUNT_HEADERS_MAIN, nonceBranch: 0);
@@ -777,7 +777,7 @@ internal partial class Testbench
 
         for (int i = 0; i < count; i++)
         {
-          HeaderBToken header = CreateHeaderBToken(new byte[32]);
+          BlockchainBToken.HeaderBToken header = CreateHeaderBToken(new byte[32]);
           header.HashPrevious = headerPrevious.Hash;
           header.Nonce = nonceBranch;
           header.ComputeHash();

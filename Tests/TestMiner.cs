@@ -126,7 +126,7 @@ internal partial class Testbench
         if (!TryStartNode(wallet, nameCase, VALUE_FUNDING, out BlockchainMining blockchain, out Ledger ledger, ref message))
           return false;
 
-        int countBytesTXsMax = blockchain.SizeBlockMax - HeaderBToken.COUNT_HEADER_BYTES - VarInt.GetBytes(int.MaxValue).Length - TXBToken.LENGTH_TX_COINBASE;
+        int countBytesTXsMax = blockchain.SizeBlockMax - BlockchainBToken.HeaderBToken.COUNT_HEADER_BYTES - VarInt.GetBytes(int.MaxValue).Length - TXBToken.LENGTH_TX_COINBASE;
         int lengthTXBase = TXBToken.LENGTH_TX_COINBASE - 1 - LENGTH_OUTPUT_P2PKH + VarInt.GetBytes(COUNT_OUTPUTS_NEXT).Length + 1 + LENGTH_SIGNATURE_MIN;
         int lengthTXNext = lengthTXBase + LENGTH_OUTPUT_P2PKH * COUNT_OUTPUTS_NEXT;
         int countBytesFitting = isFlush ? countBytesTXsMax : countBytesTXsMax - lengthTXNext + 1;

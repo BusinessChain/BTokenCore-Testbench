@@ -490,7 +490,7 @@ internal partial class Testbench
 
         const string NAME_CASE_UNLINKED = "Compact load, header one level short of Bitcoin";
 
-        HeaderBToken headerUnlinked = new() { Hash = headersBefore[HEIGHT_ANCHORS_BEYOND_WINDOW].Hash };
+        BlockchainBToken.HeaderBToken headerUnlinked = new() { Hash = headersBefore[HEIGHT_ANCHORS_BEYOND_WINDOW].Hash };
         ParserToken.DrawAnchorsWinner(headerUnlinked, headersBefore[HEIGHT_ANCHORS_BEYOND_WINDOW].AnchorsWinner.Values, blockchain.CountLevelsBelowRoot);
 
         return IsFieldEqual(NAME_CASE_UNLINKED, "AnchorsWinner.Count", 0, headerUnlinked.AnchorsWinner.Count, ref message);
@@ -795,7 +795,7 @@ internal partial class Testbench
           byte[] bytesBlock = documentBlock[NAME_FIELD_BLOCK_BYTES].AsBinary;
           int index = 0;
 
-          HeaderBToken header = (HeaderBToken)Parser.ParseHeader(bytesBlock, ref index);
+          BlockchainBToken.HeaderBToken header = (BlockchainBToken.HeaderBToken)Parser.ParseHeader(bytesBlock, ref index);
           byte[] hashAnchors = ParserToken.ComputeHashAnchors(ParserToken.ParseAnchors(bytesBlock, ref index));
 
           if (!IsFieldEqual(nameBlock, "header hash", block.Header.Hash, header.Hash, ref message)

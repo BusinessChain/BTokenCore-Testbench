@@ -9,7 +9,7 @@ internal partial class Testbench
 {
   List<Test_Testbench> Tests;
 
-  internal Blockchain.Wallet Wallet;
+  internal Wallet Wallet;
 
   const string NAME_FILE_LOG_REAL_PEERS = "TestRealPeers.log";
 

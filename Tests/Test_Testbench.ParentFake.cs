@@ -1,6 +1,4 @@
-﻿using System.Security.Cryptography;
-
-using BTokenCore;
+﻿using BTokenCore;
 
 using LiteDB;
 
@@ -12,15 +10,43 @@ internal partial class Testbench
   {
     protected class BlockchainParentFake : BlockchainBitcoin
     {
-      class ParserParentFake : ParserBitcoin
+      class ParserParentFake : BlockchainBitcoin.ParserBitcoin
       {
         internal override Header ParseHeader(byte[] buffer, ref int index)
         {
-          return new HeaderBToken(buffer, ref index);
+          return new BlockchainBToken.HeaderBToken(buffer, ref index);
         }
       }
 
-      internal bool IsAnchorFailingOnce;
+      internal class AnchorerParentFake : AnchorerBitcoin
+      {
+        internal bool IsAnchorFailingOnce;
+
+        internal AnchorerParentFake(BlockchainParentFake blockchain, NetworkBitcoin network)
+          : base(blockchain, network, blockchain.LiteDatabase)
+        { }
+
+        internal override bool TryCreateTXAnchor(TXOutputTokenAnchor tokenAnchor, long feeAnchor, long budget)
+        {
+          if (IsAnchorFailingOnce)
+          {
+            IsAnchorFailingOnce = false;
+            throw new InvalidOperationException("The anchor fails once as set by IsAnchorFailingOnce.");
+          }
+
+          return base.TryCreateTXAnchor(tokenAnchor, feeAnchor, budget);
+        }
+
+        internal override long GetFeeAnchorMin()
+        {
+          return BlockchainTestbench.FEE_ANCHOR;
+        }
+
+        internal List<TXBitcoin> GetAnchorsUnconfirmed()
+        {
+          return LoadAnchorsUnconfirmed().Cast<TXBitcoin>().ToList();
+        }
+      }
 
       internal BlockchainParentFake(LiteDatabase liteDatabase)
         : base(liteDatabase, new SemaphoreSlim(1))
@@ -28,38 +54,9 @@ internal partial class Testbench
         Parser = new ParserParentFake();
       }
 
-      internal override bool TryCreateTXAnchor(TXOutputTokenAnchor tokenAnchor, long feeAnchor, out int lockTime, out long feeAdded)
-      {
-        if (IsAnchorFailingOnce)
-        {
-          IsAnchorFailingOnce = false;
-          throw new InvalidOperationException("Anchor creation fails on purpose.");
-        }
-
-        return base.TryCreateTXAnchor(tokenAnchor, feeAnchor, out lockTime, out feeAdded);
-      }
-
       protected override Header CreateHeaderRoot()
       {
-        return new HeaderBToken { Hash = new byte[32], Height = 0 };
-      }
-
-      internal TXBitcoin Fund(long value)
-      {
-        TXBitcoin tXFunding = new();
-
-        tXFunding.Inputs.Add(new TXInputBitcoin
-        {
-          TXIDOutput = RandomNumberGenerator.GetBytes(32),
-          IndexOutput = 0
-        });
-
-        tXFunding.TXOutputs.Add(new TXOutputP2PKH(value, WalletBlockchain.Hash160KeyPublicReceiving));
-        tXFunding.Serialize(WalletBlockchain, WalletBlockchain.Hash160KeyPublicReceiving);
-
-        MineBlock([tXFunding]);
-
-        return tXFunding;
+        return new BlockchainBToken.HeaderBToken { Hash = new byte[32], Height = 0 };
       }
 
       internal Header MineBlock(List<TXBitcoin> tXs, params TXOutputTokenAnchor[] anchors)
@@ -110,7 +107,7 @@ internal partial class Testbench
         }
 
         List<TXOutputTokenAnchor> anchorsEligible = ParserToken.EnumerateAnchorsEligible(block.TXs, height).ToList();
-        HeaderBToken header;
+        BlockchainBToken.HeaderBToken header;
 
         do
         {
