@@ -315,7 +315,7 @@ internal partial class Testbench
         {
           int heightParent = blockchain.ParentFake.GetHeight();
           int countExpected = lockTimes.Count(l => l > heightParent - BITCOIN_REORG_MARGIN);
-          int countStored = blockchain.BlocksStoredAwaitingAnchor.Count();
+          int countStored = blockchain.CountBlocksMinedAwaitingAnchor();
 
           if (countStored != countExpected)
           {
@@ -348,17 +348,21 @@ internal partial class Testbench
         byte[] hashMissed = tXMissed.TXOutputs.OfType<TXOutputTokenAnchor>().Single().HashBlockReferenced;
         byte[] hashReplacement = tXReplacement.TXOutputs.OfType<TXOutputTokenAnchor>().Single().HashBlockReferenced;
 
-        if (blockchain.BlocksStoredAwaitingAnchor.Count() != 2)
+        int countStored = blockchain.CountBlocksMinedAwaitingAnchor();
+
+        if (countStored != 2)
         {
-          message = $"{NAME_CASE}: the store holds {blockchain.BlocksStoredAwaitingAnchor.Count()} candidates before the insertion, expected the missed and the replacing one.";
+          message = $"{NAME_CASE}: the store holds {countStored} candidates before the insertion, expected the missed and the replacing one.";
           return false;
         }
 
         if (!blockchain.TryInsertAnchored(NAME_CASE, tXReplacement, out _, ref message))
           return false;
 
-        if (blockchain.BlocksStoredAwaitingAnchor.FindById(hashReplacement) != null
-          || blockchain.BlocksStoredAwaitingAnchor.FindById(hashMissed) == null)
+        BlockchainBToken.Miner miner = blockchain.MinerTestbench.Miner;
+
+        if (miner.FindDocumentBlockAwaitingAnchor(hashReplacement) != null
+          || miner.FindDocumentBlockAwaitingAnchor(hashMissed) == null)
         {
           message = $"{NAME_CASE}: after the insertion the store must hold the missed candidate but not the inserted one.";
           return false;
@@ -367,7 +371,7 @@ internal partial class Testbench
         while (blockchain.ParentFake.GetHeight() < tXMissed.LockTime + BITCOIN_REORG_MARGIN - 1)
           blockchain.ParentFake.MineBlock([]);
 
-        if (blockchain.BlocksStoredAwaitingAnchor.FindById(hashMissed) == null)
+        if (miner.FindDocumentBlockAwaitingAnchor(hashMissed) == null)
         {
           message = $"{NAME_CASE}: the store dropped the missed candidate less than {BITCOIN_REORG_MARGIN} Bitcoin blocks after its LockTime.";
           return false;
@@ -375,10 +379,12 @@ internal partial class Testbench
 
         blockchain.ParentFake.MineBlock([]);
 
-        if (blockchain.BlocksStoredAwaitingAnchor.Count() == 0)
+        countStored = blockchain.CountBlocksMinedAwaitingAnchor();
+
+        if (countStored == 0)
           return true;
 
-        message = $"{NAME_CASE}: the store still holds {blockchain.BlocksStoredAwaitingAnchor.Count()} candidates {BITCOIN_REORG_MARGIN} Bitcoin blocks after the missed LockTime.";
+        message = $"{NAME_CASE}: the store still holds {countStored} candidates {BITCOIN_REORG_MARGIN} Bitcoin blocks after the missed LockTime.";
         return false;
       }
 
@@ -831,6 +837,11 @@ internal partial class Testbench
       bool IsAnchorUnconfirmed(BlockchainBitcoin.TXBitcoin tXAnchor)
       {
         return MinerTestbench.Anchorer.GetAnchorsUnconfirmed().Any(t => t.Hash.IsAllBytesEqual(tXAnchor.Hash));
+      }
+
+      int CountBlocksMinedAwaitingAnchor()
+      {
+        return ((List<Dictionary<string, object>>)MinerTestbench.Miner.GetSnapshotState()["blocksAwaitingAnchor"]).Count;
       }
 
       bool IsAnchorSpending(string nameCase, BlockchainBitcoin.TXBitcoin tXAnchor, byte[] tXIDExpected, int indexExpected, long feeExpected, ref string message)

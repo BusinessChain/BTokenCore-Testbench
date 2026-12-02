@@ -20,7 +20,6 @@ internal partial class Testbench
 
       return BlockchainAnchoring.TestAnchoredFollow(Testbench.Wallet, ref message)
         && BlockchainAnchoring.TestAwaitingAnchor(Testbench.Wallet, ref message)
-        && BlockchainAnchoring.TestAnchorExpiry(Testbench.Wallet, ref message)
         && BlockchainAnchoring.TestParentRollback(Testbench.Wallet, ref message)
         && BlockchainAnchoring.TestRestartAnchored(Testbench.Wallet, ref message)
         && BlockchainAnchoring.TestRestartUnanchored(Testbench.Wallet, ref message)
@@ -96,7 +95,7 @@ internal partial class Testbench
           int height = blockLedger.Header.Height;
           string nameCase = $"Awaiting anchor, block at height {height}";
 
-          blockchain.StoreBlockAwaitingAnchor(blockLedger, blockchain.ParentFake.GetHeight());
+          blockchain.BlocksStoredAwaitingAnchor.Upsert(CreateDocumentBlockAwaitingAnchor(blockLedger));
 
           if (!blockchain.IsAtHeight($"{nameCase} stored before its anchor", height - 1, ref message))
             return false;
@@ -111,53 +110,10 @@ internal partial class Testbench
         return true;
       }
 
-      // Counter-tested 2026-11-13 19:05
-      internal static bool TestAnchorExpiry(Wallet wallet, ref string message)
-      {
-        Console.WriteLine("  3. Anchor Expiry: Drop a stored block six Bitcoin blocks after its LockTime.");
-
-        if (!TryCreateLedger(wallet, out Ledger ledger, ref message))
-          return false;
-
-        List<Block> blocksLedger = ledger.GetBlocksInserted();
-        BlockchainAnchoring blockchain = StartNode();
-
-        int lockTime = blockchain.ParentFake.GetHeight();
-        blockchain.StoreBlockAwaitingAnchor(blocksLedger[0], lockTime);
-        blockchain.MineBlocksUpTo(lockTime + BITCOIN_REORG_MARGIN - 1);
-        blockchain.ParentFake.MineAnchors([blocksLedger[0]]);
-
-        string nameCaseKept = $"Anchor expiry, block at height 1 anchored {BITCOIN_REORG_MARGIN} Bitcoin blocks after its LockTime";
-
-        if (!blockchain.IsSynchronized(ledger, nameCaseKept, 1, ref message)
-          || !blockchain.IsRequestingNoBlock(nameCaseKept, ref message))
-          return false;
-
-        lockTime = blockchain.ParentFake.GetHeight();
-        blockchain.StoreBlockAwaitingAnchor(blocksLedger[1], lockTime);
-        blockchain.MineBlocksUpTo(lockTime + BITCOIN_REORG_MARGIN);
-        blockchain.ParentFake.MineAnchors([blocksLedger[1]]);
-
-        string nameCaseDropped = $"Anchor expiry, block at height 2 anchored {BITCOIN_REORG_MARGIN + 1} Bitcoin blocks after its LockTime";
-
-        if (!blockchain.IsAtHeight(nameCaseDropped, 1, ref message))
-          return false;
-
-        if (blockchain.FetchHeaderBlockMissingNext(h => true) is not Header headerRequested || headerRequested.Height != 2)
-        {
-          message = $"{nameCaseDropped}: the dropped block is not requested.";
-          return false;
-        }
-
-        blockchain.ReceiveBlock(blocksLedger[1]);
-
-        return blockchain.IsSynchronized(ledger, $"{nameCaseDropped}, received after the request", 2, ref message);
-      }
-
       // Counter-tested 2026-11-14 03:01
       internal static bool TestParentRollback(Wallet wallet, ref string message)
       {
-        Console.WriteLine("  4. Parent Rollback: Roll back with Bitcoin, re-anchor rolled-back blocks from the store.");
+        Console.WriteLine("  3. Parent Rollback: Roll back with Bitcoin, re-anchor rolled-back blocks from the store.");
 
         if (!TryCreateLedger(wallet, out Ledger ledger, ref message))
           return false;
@@ -192,7 +148,7 @@ internal partial class Testbench
       // Counter-tested 2026-11-14 03:01
       internal static bool TestRestartAnchored(Wallet wallet, ref string message)
       {
-        Console.WriteLine("  5. Restart Anchored: Re-anchor stored blocks through the reloaded Bitcoin chain.");
+        Console.WriteLine("  4. Restart Anchored: Re-anchor stored blocks through the reloaded Bitcoin chain.");
 
         if (!TryCreateLedger(wallet, out Ledger ledger, ref message))
           return false;
@@ -213,7 +169,7 @@ internal partial class Testbench
 
       internal static bool TestRestartUnanchored(Wallet wallet, ref string message)
       {
-        Console.WriteLine("  6. Restart Unanchored: Roll back unanchored tip blocks, keep unanchored blocks below anchored.");
+        Console.WriteLine("  5. Restart Unanchored: Roll back unanchored tip blocks, keep unanchored blocks below anchored.");
 
         const int HEIGHT_BELOW_WINDOW = HEIGHT_TIP_BEYOND_WINDOW - COUNT_MAX_BLOCKS_STORED;
         const int HEIGHT_ANCHOR_LOST_LAST = HEIGHT_BELOW_WINDOW + 3;
@@ -294,7 +250,7 @@ internal partial class Testbench
 
       internal static bool TestWindowResync(Wallet wallet, ref string message)
       {
-        Console.WriteLine("  7. Window Resync: Drop accounts, fetch compact blocks when a fork outruns the window.");
+        Console.WriteLine("  6. Window Resync: Drop accounts, fetch compact blocks when a fork outruns the window.");
 
         const int HEIGHT_FORK = 3;
         const int HEIGHT_TIP = 6;
@@ -345,7 +301,7 @@ internal partial class Testbench
 
       internal static bool TestRestartResync(Wallet wallet, ref string message)
       {
-        Console.WriteLine("  8. Restart Resync: Resync at restart when RollBackUnanchored drops below the window.");
+        Console.WriteLine("  7. Restart Resync: Resync at restart when RollBackUnanchored drops below the window.");
 
         const int HEIGHT_FORK = 3;
         const int HEIGHT_TIP = 6;
@@ -383,7 +339,7 @@ internal partial class Testbench
 
       internal static bool TestCatchUpResync(Wallet wallet, ref string message)
       {
-        Console.WriteLine("  14. Catch-up Resync: Drop accounts when a parent catch-up outruns the window.");
+        Console.WriteLine("  13. Catch-up Resync: Drop accounts when a parent catch-up outruns the window.");
 
         if (!TryCreateLedger(wallet, out Ledger ledger, ref message)
           || !TryInsertCoinbasesUpTo(ledger, wallet, CreateIDAccount(1000, 1), COUNT_MAX_BLOCKS_STORED + 1, ref message))
@@ -414,7 +370,7 @@ internal partial class Testbench
 
       internal static bool TestCompactStore(Wallet wallet, ref string message)
       {
-        Console.WriteLine("  9. Compact Store: Keep compact blocks below pruned window, drop rolled-back ones.");
+        Console.WriteLine("  8. Compact Store: Keep compact blocks below pruned window, drop rolled-back ones.");
 
         const int COUNT_ROLLED_BACK = 3;
         const string NAME_CASE = "Compact store, chain synchronized beyond the stored window";
@@ -439,7 +395,7 @@ internal partial class Testbench
 
       internal static bool TestCompactLoad(Wallet wallet, ref string message)
       {
-        Console.WriteLine("  10. Compact Load: Restart keeps whole history, announces it in order, redraws winners.");
+        Console.WriteLine("  9. Compact Load: Restart keeps whole history, announces it in order, redraws winners.");
 
         const string NAME_CASE = "Compact load, chain synchronized beyond the stored window";
         const string NAME_CASE_RESTARTED = "Compact load, restart of the synchronized chain";
@@ -498,7 +454,7 @@ internal partial class Testbench
 
       internal static bool TestCompactServing(Wallet wallet, ref string message)
       {
-        Console.WriteLine("  11. Compact Serving: Serve compact blocks above a hash, ascending, within limits.");
+        Console.WriteLine("  10. Compact Serving: Serve compact blocks above a hash, ascending, within limits.");
 
         const int COUNT_BELOW_TIP = 50;
         const int COUNT_SIZE_LIMITED = 3;
@@ -522,7 +478,7 @@ internal partial class Testbench
 
       internal static bool TestCompactInsertion(Wallet wallet, ref string message)
       {
-        Console.WriteLine("  12. Compact Insertion: Append checked compact blocks behind the window, then download blocks.");
+        Console.WriteLine("  11. Compact Insertion: Append checked compact blocks behind the window, then download blocks.");
 
         const int HEIGHT_TARGET = HEIGHT_TIP_BEYOND_WINDOW - COUNT_MAX_BLOCKS_STORED;
         const string NAME_CASE = "Compact insertion, serving chain synchronized beyond the stored window";
@@ -603,7 +559,7 @@ internal partial class Testbench
 
       internal static bool TestChildSync(Wallet wallet, ref string message)
       {
-        Console.WriteLine("  13. Child Sync: Fresh child syncs through compact blocks its parent fetches.");
+        Console.WriteLine("  12. Child Sync: Fresh child syncs through compact blocks its parent fetches.");
 
         const int HEIGHT_TIP_CHILD = 6;
         const string NAME_CASE_FRESH = "Child sync, fresh node with the child anchored below the parent's window";
@@ -830,12 +786,6 @@ internal partial class Testbench
 
         message = $"{nameCase}: the oldest stored block lies at height {GetHeightBlockStoredOldest()}, expected {heightExpected}.";
         return false;
-      }
-
-      void MineBlocksUpTo(int height)
-      {
-        while (ParentFake.GetHeight() < height)
-          ParentFake.MineBlock([]);
       }
 
       static BlockchainAnchoring StartNode()
